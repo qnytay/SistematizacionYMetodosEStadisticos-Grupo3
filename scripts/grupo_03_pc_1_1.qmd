@@ -1,0 +1,340 @@
+---
+title: "PRACTICA CALIFICADA 1, Grupo 3 "
+author: 
+  - "Berrocal Loayza Valeria Stephanie"
+  - "Morales robles giacomo calixto"
+  - "Rodriguez Guevara Qorianka Leylani"
+  - "Saez Sarmiento Emerson Daniel"
+  - "Tasayco Nicho Angelica Maybe"
+format: html
+editor: visual
+---
+
+## Practica Calificada 1 - Actividad 1
+
+## Introducción
+
+Usando packages.
+
+En R, los paquetes son conjuntos de funciones y herramientas que amplían las capacidades del programa. Para esta práctica se utilizará el paquete **readr**, que permite importar y trabajar de manera eficiente con archivos de datos, como los archivos CSV.
+
+```{r}
+library(readr)
+```
+
+El paquete `readr` se utiliza para facilitar la lectura de archivos CSV. En esta práctica se empleará para importar la base de datos correspondiente a los pacientes con dengue.
+
+```{r}
+datos <- read_csv("../Data Set Asignada Grupos/bac_agudo.csv")
+```
+
+## 1. Base de datos: BAC AGUDO
+
+**Descripción:**
+
+La base de datos contiene información de 581 registros y 22 variables, relacionadas con características demográficas, parámetros hematológicos, resultados del líquido cefalorraquídeo (LCR), estudios microbiológicos y la clasificación de meningitis bacteriana aguda.
+
+```{r}
+names(datos)
+```
+
+```{r}
+datos <- read.csv("../Data Set Asignada Grupos/bac_agudo.csv") 
+head(datos)
+```
+
+```{r}
+names(datos)
+```
+
+## 2. Descripción de las variables
+
+### 2.1 Identificación y datos demográficos
+
+número de caso: Identificador numérico de cada caso.
+
+```{r}
+table(datos$numero_caso)
+```
+
+año: Año registrado para el caso.
+
+```{r}
+table(datos$año)
+```
+
+mes: Mes registrado para el caso.
+
+```{r}
+table(datos$mes)
+```
+
+edad: Variable cuantitativa que representa la edad del paciente, expresada en años.
+
+```{r}
+table(datos$edad)
+```
+
+raza: Variable cualitativa que registra la categoría de raza consignada en la base de datos.
+
+```{r}
+table(datos$raza)
+```
+
+sexo: Variable cualitativa que registra el sexo del paciente.
+
+```{r}
+table(datos$sexo)
+```
+
+### 2.2 Datos hematológicos y bioquímicos en sangre
+
+leucocitos en sangre: Recuento de leucocitos en sangre.
+
+```{r}
+table(datos$leucocitos_sangre)
+```
+
+neutrofilos en sangre pct: Porcentaje de neutrófilos en sangre.
+
+```{r}
+table(datos$neutrofilos_sangre)
+```
+
+células banda en sangre pct: Porcentaje de células en banda en sangre.
+
+```{r}
+table(datos$celulas_banda_sangre)
+```
+
+glucosa en sangre: Concentración de glucosa en sangre.
+
+```{r}
+table(datos$glucosa_sangre)
+```
+
+### 2.3 Datos del líquido cefalorraquídeo (LCR)
+
+glucosa lcr: Concentración de glucosa en el líquido cefalorraquídeo.
+
+```{r}
+table(datos$glucosa_lcr)
+```
+
+proteina lcr: Concentración de proteínas en el líquido cefalorraquídeo.
+
+```{r}
+table(datos$proteina_lcr)
+```
+
+hematies lcr: Cantidad de hematíes registrados en el LCR.
+
+```{r}
+table(datos$hematies_lcr)
+```
+
+leucocitos lcr: Recuento de leucocitos en el LCR.
+
+```{r}
+table(datos$leucocitos_lcr)
+```
+
+neutrofilos lcr pct: Porcentaje de neutrófilos en el LCR.
+
+```{r}
+table(neutrofilos_lcr_pct)
+```
+
+linfocitos lcr pct: Porcentaje de linfocitos en el LCR.
+
+```{r}
+table(datos$linfocitos_lcr_pct)
+```
+
+monocitos lcr pct: Porcentaje de monocitos en el LCR.
+
+```{r}
+table(datos$monocitos_lcr_pct)
+```
+
+### 2.4 Estudios microbiológicos
+
+tinción gram: Resultado codificado de la tinción de Gram.
+
+```{r}
+table(datos$tinción_gram)
+```
+
+cultivo lcr: Resultado codificado del cultivo de LCR.
+
+```{r}
+table(datos$cultivo_lcr)
+```
+
+cultivo sangre: Resultado codificado del cultivo de sangre.
+
+```{r}
+table(datos$cultivo_sangre)
+```
+
+### 2.5 Clasificación y diagnóstico
+
+conjunto: Indica si el registro pertenece al conjunto de entrenamiento o de prueba.
+
+```{r}
+table(datos$conjunto)
+```
+
+meningitis bacteriana aguda: Variable cualitativa binaria que clasifica el caso como meningitis bacteriana aguda presente o ausente.
+
+```{r}
+table(datos$meningitis_bacteriana_aguda)
+```
+
+## 3. Desarrollo de la práctica
+
+### 3.1 Medidas de tendencia central y dispersión
+
+En este apartado se calcularán la media, mediana y desviación estándar de la variable Edad, con el objetivo de describir su comportamiento dentro de la población estudiada. En la base BAC aguda existen 500 valores de edad disponibles para este cálculo.
+
+*Código:*
+
+```{r}
+media_edad <- mean(datos$edad)
+mediana_edad <- median(datos$edad)
+desviacion_edad <- sd(datos$edad)
+
+media_edad
+mediana_edad
+desviacion_edad
+```
+
+*Interpretación:* La edad promedio de los pacientes evaluados es de 13.655 años, mientras que la mediana es de 3.0 años. Esto indica que el 50% de los valores de edad se encuentra en 3.0 años o menos y el otro 50% en 3.0 años o más. La desviación estándar es de 19.693 años, lo que refleja una dispersión considerable de las edades alrededor de la media.
+
+### 3.2 Creación de un data frame y selección de una columna
+
+En este apartado se creará un nuevo data frame a partir de la base de datos original, seleccionando la variable Edad para facilitar su análisis.
+
+```{r}
+edad_df <- data.frame(edad = datos$edad)
+
+head(edad_df)
+```
+
+*Interpretación:* Se creó un nuevo data frame denominado `edad_df` que contiene únicamente la variable edad. La selección de esta columna permite realizar análisis estadísticos específicos sobre la edad de los pacientes evaluados.
+
+### 3.3 Filtrado de valores mayores a un número
+
+En este apartado se filtrarán los valores de edad mayores a 10 años, utilizando la variable edad de la base de datos de meningitis bacteriana aguda.
+
+```{r}
+mayores_10 <- datos$edad[datos$edad > 10]
+
+print(mayores_10)
+```
+
+*Interpretación:* En la base se identifican 176 registros con edad mayor de 10 años, considerando únicamente los valores de edad disponibles.
+
+### 3.4 Generación de números aleatorios y cálculo de la varianza
+
+En este apartado se generará un conjunto de 20 números aleatorios entre 10 y 50 y se calculará su varianza, con el objetivo de aplicar una medida estadística de dispersión.
+
+```{r}
+aleatorios <- c(20, min = 10, max = 50)
+
+varianza <- var(aleatorios)
+
+print(aleatorios)
+print(varianza)
+```
+
+### 3.5 Gráficos simples
+
+En este apartado se elaborará un gráfico simple a partir de un conjunto de valores, con el objetivo de representar visualmente los datos y facilitar su interpretación.
+
+```{r}
+valores <- c(10,20,30,40,50)
+plot(valores, type = "o", main = "gráfico simple")
+```
+
+### 3.6 Desarrollo de fórmulas estadísticas
+
+En este apartado se desarrollarán cinco fórmulas estadísticas utilizando la variable Edad de la base BAC aguda, con el objetivo de obtener diferentes medidas que permitan describir y analizar su comportamiento.
+
+#### 3.6.1 Media
+
+La media aritmética es una medida de tendencia central que permite obtener el valor promedio de un conjunto de datos. Se calcula sumando todos los valores y dividiendo el resultado entre el número de observaciones disponibles.
+
+Fórmula:
+
+**Media = Σx / n**
+
+```{r}
+media <- mean(datos$edad, na.rm=TRUE)
+media
+```
+
+*Resultado:* 13.655
+
+*Interpretación:* La edad promedio de los pacientes evaluados es de 13.655 años.
+
+#### 3.6.2 Mediana
+
+La mediana es el valor central cuando los datos se ordenan de menor a mayor. Divide las observaciones disponibles en dos partes iguales.
+
+Fórmula: Valor central de los datos ordenados.
+
+```{r}
+mediana <- median(datos$edad, na.rm = TRUE)
+mediana
+```
+
+*Resultado:* 3.0
+
+*Interpretación:* La mediana indica que el 50% de los valores de edad es menor o igual a 3.0 años y el otro 50% es mayor o igual a 3.0 años.
+
+#### 3.6.3 Moda
+
+La moda es el valor que se presenta con mayor frecuencia dentro del conjunto de datos.
+
+Fórmula: Valor con mayor frecuencia.
+
+```{r}
+tabla_edades <- table(datos$edad)
+moda <- names(tabla_edades)[which.max(tabla_edades)]
+moda
+```
+
+*Resultado:* 1 años
+
+*Interpretación:* La edad que aparece con mayor frecuencia entre los valores disponibles es 1 años.
+
+#### 3.6.4 Rango
+
+El rango representa la diferencia entre el valor máximo y el valor mínimo de la variable.
+
+Fórmula: Rango = máximo − mínimo
+
+```{r}
+rango <- max(datos$edad, na.rm = TRUE) - min(datos$edad, na.rm = TRUE)
+rango
+```
+
+Resultado: 84.900 años
+
+Interpretación: La diferencia entre la edad máxima (85.0 años) y la edad mínima (0.1 años) es de aproximadamente 84.900 años.
+
+#### 3.6.5 Varianza
+
+La varianza es una medida de dispersión que cuantifica cuánto se alejan, en promedio cuadrático, los valores respecto a su media.
+
+Fórmula muestral: s² = Σ(x − x̄)² / (n − 1)
+
+```{r}
+varianza_edad <- var(datos$edad, na.rm = TRUE)
+varianza_edad
+```
+
+*Resultado:* 387.8201 años²
+
+*Interpretación:* La varianza de la variable Edad es 387.8201 años², lo que indica el grado de dispersión de las edades respecto de su media. Un valor elevado refleja una mayor variabilidad entre las edades registradas.
