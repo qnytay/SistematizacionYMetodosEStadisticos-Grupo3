@@ -1,0 +1,211 @@
+---
+title: "PC2 ACTIVIDAD 2 GRUPO 3"
+author: 
+  - "Rodriguez Guevara Qorianka Leylani"
+format: html
+editor: visual
+---
+
+## Practica Calificada 2 - Actividad 2
+
+## 1. Chi Cuadrado
+
+### 1.1. Planteamiento del problema
+
+En una muestra de 581 participantes con meningitis bacteriana aguda, se registro la variable raza, que se clasifico en dos categorias:
+
+- Blanco
+
+- Negro
+
+Se desea determinar, mediante la prueba de Chi-cuadrado de bondad de ajuste, si la distribución observada difiere de una distribución hipotética en la que ambas categorías representan el 50 % de las observaciones válidas.
+
+### 1.2. Hipotesis
+
+H0: La distribución de la variable raza se ajusta a las proporciones teóricas hipotéticas, con un 50% para la categoria Negro y Blanco
+
+H1: La distribución de la variable raza no se ajusta a esas proporciones; al menos una de las proporciones observadas difiere del 50% establecido.
+
+se desea determinar si la distribución observada del estado nutricional de los participantes se ajusta a estas proporciones teoricas.
+
+### 1.3. Importación de datos
+
+```{r}
+library(rio)
+library(here)
+
+data_bac_aguda = import(here("data", "bac_aguda.csv"))
+```
+
+**Primero:** Inspeccionamos nuestros datos
+
+```{r}
+str(data_bac_aguda)
+```
+
+**Segundo:** Vemos las frecuencias observadas
+
+```{r}
+table(data_bac_aguda$raza)
+```
+
+La comparación queda...
+
+| Raza      | Observado (O) | Esperado (E) |
+|-----------|---------------|--------------|
+| Blanco    | 210           | 248          |
+| Negro     | 286           | 248          |
+| **Total** | 496           | 496          |
+
+Se excluyen los 85 registros faltantes de `raza` porque no es posible asignarlos a ninguna categoría. No se deben reemplazar automáticamente por Negro o Blanco.
+
+- Frecuencia esperada: 496\*0.5=248, 496\*0.5=248
+
+**Tercero:** Formula del Chi Cuadrado
+
+x² = Σ(O − E)² / (E)
+
+- Blanco: x²= (210-248)²/248 = (-38)²/248 = 1444/248 =5.8226
+
+- Negro: x²= (286-248)²/248 = (38)²/248 = 1444/248 =5.8226
+
+Sumatoria total: x² = 5.8226 + 5.8226 = 11.6452
+
+**Cuarto:** Valor critico
+
+⍺=0.05
+
+y *gl*=2
+
+el valor critico aproximado es:
+
+x²=5.991
+
+Podriamos interpretarlo como un rechazo de H0.
+
+**Quinto:** P-valor
+
+El p-valor correspondiente es aproximadamente: p=0.00064
+
+como:
+
+0.00064\<0.05
+
+"Se rechaza la hipotesis nula"
+
+### 1.4. Codigos completos en R
+
+```{r}
+tabla_ajuste <- table(data_bac_aguda$raza)
+```
+
+```{r}
+# Ordenar las categorias
+observados <- c(
+  Blanco = tabla_ajuste["Blanco"],
+  Negro = tabla_ajuste["Negro"]
+)
+```
+
+```{r}
+# Mostrar frecuencias observadas
+observados
+```
+
+```{r}
+# Proporciones esperadas
+proporciones <- c(0.50, 0.50)
+```
+
+```{r}
+# Prueba Chi cuadrado de bondad de ajuste
+resultado <- chisq.test(
+  x = observados,
+  p = proporciones
+)
+```
+
+```{r}
+# Mostrar resultado
+resultado
+```
+
+```{r}
+# Mostrar frecuencias esperadas
+resultado$expected
+```
+
+**Sexto:** Regla de decisión
+
+La regla es:
+
+p\<0.05 =\> Rechazar H0
+
+Como:
+
+p=0.00064\<0.05
+
+Por lo tanto:
+
+Se rechaza H0 y se acepta H1
+
+**Septima:** Conclusión
+
+Se realizó una prueba de Chi-cuadrado de bondad de ajuste para evaluar si la distribución de la variable raza se ajustaba a una distribución teórica hipotética con proporciones iguales para las categorías Negro y Blanco. De los 581 registros de la base de datos, 496 presentaron información válida para esta variable; se identificaron 286 registros en la categoría Negro y 210 en la categoría Blanco.
+
+Se establecieron frecuencias esperadas de 248 para cada categoría, correspondientes a una proporción teórica del 50 %. La prueba obtuvo un estadístico Chi-cuadrado de 11,645, con 1 grado de libertad y un valor p aproximado de 0,000644. Debido a que el valor p fue menor que el nivel de significancia establecido (α = 0,05), se rechazó la hipótesis nula.
+
+## 2. Metodos de regresión
+
+### 2.1. Cargar datos
+
+En esta sesión estaremos utilizando las función `library()` para cargar los paquetes necesarios. Los paquetes `"rio" y "here"` serán necesarios para generar tablas descriptivas.
+
+```{r}
+library(rio)
+library(here)
+```
+
+Cargaremos nuestra dataset `bac_aguda`
+
+```{r}
+data_bac_aguda = import(here("data", "bac_aguda.csv"))
+```
+
+### 2.2. Para datos continuos
+
+La prueba t de Student y el ANOVA son dos pruebas estadísticas ampliamente utilizadas que permiten evaluar si el valor promedio de una variable numérica difiere entre dos o más grupos o categorías.
+
+Ambas pruebas asumen que la variable continua sigue una distribución normal.\
+Pero, ¿cómo podemos comprobar si esta condición se cumple?\
+Mediante una prueba de bondad de ajuste.
+
+Una de las pruebas más comunes para evaluar la normalidad de una variable numérica es la prueba de Shapiro-Wilk. Esta prueba permite determinar si los datos provienen de una distribución normal, lo cual es un requisito clave antes de aplicar pruebas como la t de Student o el ANOVA.
+
+### Para la Variable de tinción_gram
+
+Esta variable corresponde a tinción gram. En R, usamos la función nativa `shapiro.test()` para realizar la prueba de Shapiro-Wilk
+
+```{r}
+shapiro.test(data_bac_aguda$tinción_gram)
+```
+
+p_value= 0.00000000000000022
+
+### Para la Variable de leucocitos_lcr
+
+Esta variable corresponde a medidas de glucosa en mg/dLleucocitos_lcr
+
+```{r}
+shapiro.test(data_bac_aguda$leucocitos_lcr)
+```
+
+### Respecto a la interpretación de los dos resultados
+
+Las hipótesis de la prueba de Shapiro-Wilk
+
+- La hipótesis nula (H₀) establece que la muestra proviene de una distribución normal.
+
+- La hipótesis alternativa (H₁) plantea que la muestra no proviene de una distribución normal.
+
+Ambas variables presentan valores p inferiores a 0.05, por lo que se rechaza la hipótesis nula de normalidad en los dos casos.

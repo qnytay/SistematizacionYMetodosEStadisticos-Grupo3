@@ -1,0 +1,343 @@
+---
+title: "PC1 ACTIVIDAD 3 GRUPO 3"
+author: 
+  - "Berrocal Loayza Valeria Stephanie"
+  - "Morales Robles Giacomo Calixto"
+  - "Rodriguez Guevara Qorianka Leylani"
+  - "Saez Sarmiento Emerson Daniel"
+  - "Tasayco Nicho Angelica Maybe"
+format: html
+editor: visual
+---
+
+## Practica Calificada 1 - Actividad 3
+
+## 1. Paquetes y dataset
+
+Al igual que en la sesión anterior, usaremos la función `install.packages()` para instalar los paquetes `finalfit` y `flextable`, y la función `library()` para cargar los paquetes necesarios. Los paquetes `finalfit` y `flextable` serán necesarios para generar tablas descriptivas.
+
+```{r}
+install.packages("finalfit")
+install.packages("flextable")
+install.packages("gtsummary")
+```
+
+```{r}
+library(tidyverse)
+library(here)
+library(rio)
+library(gtsummary) ## Para la "Tabla 1"
+library(finalfit) ## Para recodificar
+library(flextable) ## Para exportar tablas
+```
+
+Para mostrar el proceso de inspección y limpieza de datos, usaremos un `dataset` que contiene información sobre pacientes con `BAC aguda`. A continuación, ingresaremos el código para importar el `dataset`.
+
+```{r}
+data_bac_aguda = import(here("data", "bac_aguda.csv"))
+```
+
+## 2. Resumen de datos
+
+Un paso fundamental en el análisis de datos es la estadística descriptiva, la cual realizamos para resumir los datos y obtener conocimiento sobre estos. En la estadística descriptiva podemos emplear medidas de resumen y gráficos. En esta sesión veremos el uso de medidas de resumen para describir los datos de pacientes con *BAC aguda.* Pero primero, veamos los tipos de datos con los que trabajaremos.
+
+### 2.1. Tipos de variables
+
+La información de los pacientes, vienen en forma de variables que pueden ser de dos tipos: variables categóricas o variables numéricas. Los datos de las variables categóricas pueden ser ordinales o no, y los datos de variables numéricas pueden ser discretos o contínuos.
+
+Algunos ejemplos de datos categóricos que podemos encontrar en nuestro `dataset` de `BAC aguda` son el género (*masculino* y *femenino*) y otras características que permiten clasificar a los pacientes en diferentes grupos. Algunas variables categóricas pueden tener un orden, aunque sus valores no sean números. Por ejemplo, si clasificamos si presentan meningitis bacteriana aguda como *ausente*, *presente* y *NA*, estamos frente a una variable ordinal, porque sus categorías siguen un orden.
+
+También podemos encontrar variables numéricas, como la edad, el orden del caso, el año u otras medidas registradas en los pacientes. Los datos numéricos pueden ser de tipo continuo o discreto.
+
+Las variables continuas son estas que pueden tomar cualquier valor entre dos números (si son medidos con precisión). Por ejemplo, en la data de los pacientes con `bac aguda`, en los *leucocitos en sangre* de un grupo de estos puede variar entre *5.400000, 0.600000, 8.599999*. Un ejemplo de variable numérica discreta es *cultivo en sangre*, debido a que el número cultivo en sangre se presentan siempre como números
+
+## 3. El "paso 0" del análisis descriptivo
+
+Antes de iniciar el análisis descriptivo de nuestros datos, estos deben ser inspeccionados para identificar y eliminar errores en la codificación, así como para transformar valores perdidos o anómalos. La transformación de variables, por ejemplo, para obtener una distribución similar a la normal, puede realizarse en etapas más avanzadas del análisis. Además, es importante que seamos conscientes de los tipos de datos presentes, el número de variables y el número de observaciones.
+
+```{r}
+str(data_bac_aguda)
+```
+
+Nuestro `dataset` data_bac_aguda contiene variables numéricas y categóricas (*character*), las cuales corresponden a las características registradas de los pacientes con BAC aguda, como también incluye 22 variables para 581 observaciones.
+
+## 4. Resumen de variables categóricas
+
+Las variables categóricas pueden ser resumidas usando sus distribuciones, es decir, estimando la frecuencia de cada categoría. Aquí podemos usar frecuencias simples y frecuencias porcentuales. Es importante resumir también los datos perdidos. En R, podemos resumir una variable categórica usando la función `table()`. Aquí tenemos un ejemplo para la variable `meningitis bacteriana aguda` de nuestro dataset de BAC aguda.
+
+```{r}
+table(data_bac_aguda$meningitis_bacteriana_aguda, useNA = "ifany")
+```
+
+Un resumen igual de útil es la frecuencia relativa. Podemos realizar esto al combinar las funciones `prop.table()` y `table()`. La primera función calcula la proporción de cada categoría, lo que nos permite conocer qué porcentaje representa cada grupo dentro del total de observaciones.
+
+```{r}
+prop.table(table(data_bac_aguda$meningitis_bacteriana_aguda, useNA = "ifany"))
+```
+
+En el dataset, *48.88%* de los pacientes no tienen meningitis bacteriana aguda, el *37.35%* sí lo tiene y el 13.77% aparece como datos perdidos.
+
+Una forma alternativa de calcular la frecuencia simple y relativa es usando la función `count()` de `tidyverse`, que estos mismos muestra por defecto los valores perdidos.
+
+```{r}
+data_bac_aguda |>
+  count(meningitis_bacteriana_aguda, sort = TRUE)
+```
+
+Conocer y mostrar los valores perdidos en un dataset es importante, por ejemplo para decidir si podría ser necesario realizar una imputación de datos o para que los resultados y conclusiones de un estudio sean interpretados con cautela. El valor `ifany` del argumento `useNA =` permite que los valores perdidos se muestren. La variable meningitis bacteriana aguda si presentan valores perdidos.
+
+## 5. Resumen de variables continuas
+
+### 5.1. Media
+
+Los datos numéricos también tienen una distribución. Sin embargo, reportar la distribución de cada valor no es adecuado debido a que los valores únicos en una variable numérica pueden ser muchos. Una manera efectiva de resumir las variables numéricas es utilizar una, dos o algunas medidas de resumen. Una de estas es el resumen con medidas de centralidad: media, mediana o moda. En R, usamos la función `mean()` para calcular el valor promedio de una variable numérica. Si hay datos perdidos en la variable, es importante añadir el valor `TRUE` al argumento `na.rm =`. Esto elimina los valores perdidos del cálculo.
+
+```{r}
+mean(data_bac_aguda$glucosa_sangre, na.rm = TRUE)
+```
+
+### 5.2. La desviación estandard
+
+Otra medida útil para describir datos numéricos son las estadísticas de dispersión. La desviación estándar es una de estas y puede definirse como la distancia promedio entre los valores y su promedio. En R, calculamos la desviación estándar usando la función `sd()`.
+
+```{r}
+sd(data_bac_aguda$glucosa_sangre, na.rm = TRUE)
+```
+
+### 5.3. Otras medidas de resumen
+
+Otras medidas útiles para describir datos numéricos incluyen la mediana, el rango intercuartílico y el rango (mínimo y máximo). La mediana es el valor que divide a los datos en la mitad: 50% de los datos se encuentran por encima y 50% por debajo de este. En R, las funciones para calcular la mediana son `median()`, `IQR()` para el rango intercuartílico, y `min()` y `max()` para encontrar el valor mínimo y máximo, respectivamente.
+
+```{r}
+median(data_bac_aguda$glucosa_sangre, na.rm = TRUE)
+```
+
+```{r}
+min(data_bac_aguda$glucosa_sangre, na.rm = TRUE)
+```
+
+```{r}
+IQR(data_bac_aguda$glucosa_sangre, na.rm = TRUE)
+```
+
+### 5.4. ¿Mediana o media? ¿Desviación estandard o rango intercuartílo?
+
+En estadística existe un concepto llamado distribución normal, conocida también como distribución gaussiana. Existen variables que, al representarse en un histograma, pueden aproximarse a una distribución normal. La distribución normal puede ser definida con la siguiente fórmula matemática:
+
+$$\mbox{Pr}(a < x \leq b) = \int_a^b \frac{1}{\sqrt{2\pi}\sigma} e^{-\frac{1}{2}\left( \frac{x-\mu}{\sigma} \right)^2} \, dx$$
+
+De esta fórmula matemática es importante notar que está definida por dos parámetros: la media ($\mu$) y la desviación estándar ($\sigma$). La importancia de reconocer esto es que, a partir de conocer el promedio y la desviación estándar de una distribución que se aproxima a la normal, podremos conocer muchas de sus propiedades.
+
+Entonces, la respuesta a la pregunta sobre cuál medida descriptiva es conveniente usar depende de la distribución. Para variables numéricas que son similares a una distribución normal, es conveniente usar la media y la desviación estándar. Para variables numéricas con distribuciones diferentes a la normal, podemos utilizar otras medidas como la mediana o el rango intercuartílico.
+
+Para ilustrarlo mejor, podemos observar la distribución de algunas variables numéricas de nuestro dataset de BAC aguda, por ejemplo, `edad` y `glucosa_sangre`.
+
+```{r}
+par(mfrow=c(1,2))
+hist(data_bac_aguda$edad)
+hist(data_bac_aguda$glucosa_sangre)
+```
+
+Ahora podemos comparar cómo varían la media y la mediana cuando los datos presentan diferentes distribuciones.
+
+```{r}
+mean(data_bac_aguda$edad, na.rm = TRUE)
+```
+
+```{r}
+median(data_bac_aguda$edad, na.rm = TRUE)
+```
+
+```{r}
+mean(data_bac_aguda$glucosa_sangre, na.rm = TRUE)
+```
+
+```{r}
+median(data_bac_aguda$glucosa_sangre, na.rm = TRUE)
+```
+
+### 5.5. La función `summary()`
+
+`summary()` es una función de R que permite calcular varias medidas estadísticas a la vez, incluyendo algunas de las que ya hemos visto anteriormente. A continuación, podemos utilizarla con la variable `neutrofilos_sangre_pct`:
+
+```{r}
+summary(data_bac_aguda$neutrofilos_sangre_pct)
+```
+
+Los valores `1st Qu.` y `3rd Qu.` corresponden al primer y tercer cuartil, que permiten conocer el rango intercuartílico de los datos.
+
+## 6. Resumen por otra variable
+
+Conocer la distribución de los pacientes con meningitis bacteriana aguda o la media de edad, por ejemplo, son datos informativos. No obstante, durante el proceso de análisis será importante preguntarnos cómo son estas variables según diferentes grupos. Por ejemplo, podemos analizar el promedio de edad de los pacientes con meningitis bacteriana aguda presente y ausente.
+
+En R, podemos realizar esto usando las funciones `group_by()` y `summarize()`. La función `group_by()` agrupa las observaciones de acuerdo con una o más variables y este agrupamiento puede utilizarse para obtener resultados por estos subgrupos.
+
+El código siguiente agrupa a los pacientes según la variable `meningitis_bacteriana_aguda` y, mediante `summarize()`, realiza el conteo del número de observaciones y calcula el porcentaje.
+
+```{r}
+data_bac_aguda |>
+  group_by(meningitis_bacteriana_aguda) |>
+  summarize(n_observ = n(),
+            porcentaje = (n_observ/nrow(data_bac_aguda)*100))
+```
+
+Aquí tenemos otro ejemplo utilizando la variable `meningitis_bacteriana_aguda`. `group_by()` agrupa a los pacientes según la presencia o ausencia de meningitis bacteriana aguda y `summarize()` calcula el promedio de edad de cada grupo.
+
+```{r}
+data_bac_aguda |>
+  group_by(meningitis_bacteriana_aguda) |>
+  summarize(promedio_edad = mean(edad, na.rm = TRUE))
+```
+
+Podemos realizar resúmenes incluso más complejos. Por ejemplo, podemos calcular el promedio de `glucosa_sangre` según la presencia o ausencia de meningitis bacteriana aguda.
+
+```{r}
+data_bac_aguda |>
+  group_by(meningitis_bacteriana_aguda, glucosa_sangre) |>
+  summarize(promedio = mean(glucosa_sangre, na.rm = T))
+```
+
+También podemos calcular varios tipos de resúmenes a la vez para los datos agrupados. Aquí, además del promedio, calculamos la desviación estándar y el valor máximo de cada grupo.
+
+```{r}
+data_bac_aguda |>
+  group_by(meningitis_bacteriana_aguda, glucosa_sangre) |>
+  summarize(promedio_glucosa = mean(glucosa_sangre, na.rm = TRUE),
+            DE = sd(glucosa_sangre, na.rm = TRUE),
+            max_valor_glucosa = max(glucosa_sangre, na.rm = TRUE))
+```
+
+Al calcular los resúmenes estadísticos podemos hacer filtros para que el cálculo se realice para un grupo específico y estos resultados se muestren en forma de columnas. Por ejemplo, podemos comparar la edad máxima y promedio entre pacientes con meningitis bacteriana aguda presente y ausente.
+
+```{r}
+data_bac_aguda |>
+  group_by(meningitis_bacteriana_aguda) |>
+  summarize(
+    max_edad_presente = max(edad[meningitis_bacteriana_aguda == "Presente"], na.rm = TRUE),
+    max_edad_asusente = max(edad[meningitis_bacteriana_aguda == "Ausente"], na.rm = TRUE),
+    prom_edad_presente = mean(edad[meningitis_bacteriana_aguda == "Presente"], na.rm = TRUE),
+    prom_edad_ausente = mean(edad[meningitis_bacteriana_aguda == "Ausente"], na.rm = TRUE))
+```
+
+La función `filter()` de `tidyverse` es otra función para el manejo de datasets. Esta función permite filtrar las observaciones en base a una variable.
+
+En R, podemos usar `filter()` para seleccionar observaciones y luego realizar resúmenes sobre estas. A continuación, podemos seleccionar solamente a los pacientes con meningitis bacteriana aguda presente. En la función `summarize()` calculamos los percentiles 25, 50 y 75 de la variable `glucosa_sangre`.
+
+```{r}
+data_bac_aguda |>
+  filter(meningitis_bacteriana_aguda == "Presente") |>
+  summarize(
+    p25 = quantile(glucosa_sangre, probs = 0.25, na.rm = T),
+    p50 = quantile(glucosa_sangre, probs = 0.50, na.rm = T),
+    p75 = quantile(glucosa_sangre, probs = 0.75, na.rm = T))
+```
+
+Otra función de `tidyverse` para manipular datasets es `across()`. Esta función permite manipular múltiples variables a la vez.
+
+Para el resumen de datos, podemos usar `group_by()` para agrupar a los pacientes según una variable y luego utilizar `across()` dentro de `summarize()` para realizar resúmenes de múltiples variables. Hay dos argumentos principales en la función `across()`: `.cols =` y `.fns =`. El primero permite especificar cuáles serán las columnas a utilizar y el segundo indica qué funciones se aplicarán a las variables seleccionadas.
+
+```{r}
+data_bac_aguda |>
+  group_by(meningitis_bacteriana_aguda) |>
+  summarize(across(.cols = c(edad, leucocitos_sangre, glucosa_sangre, glucosa_lcr, proteina_lcr),
+                   .fns = list("promedio" = mean,
+                               "DE" = sd,
+                               "máximo" = max),
+                   na.rm = TRUE))
+```
+
+Podemos mejorar aún más el código anterior añadiendo la función `where()` al argumento `.cols =`. La función `where()` de `tidyverse` selecciona las variables que tienen una característica específica, por ejemplo, que sean numéricas.
+
+```{r}
+data_bac_aguda |>
+  group_by(meningitis_bacteriana_aguda) |>
+  summarize(
+    across(.cols = where(is.numeric),
+           .fns = list("promedio" = mean,
+                       "DE" = sd,
+                       "máximo" = max),
+           na.rm = TRUE))
+```
+
+## 7. Una pausa para hablar sobre el select()
+
+En la siguiente sesión usaremos la función `select()`, una función más para el manejo de datasets. Específicamente, `select()` permite extraer variables (columnas) para trabajar con ellas en una nueva tabla.
+
+## 8. La "Tabla 1" con el paquete de `gtsummary`
+
+En investigación en ciencias de la salud, los estudios epidemiológicos son comunes. Estos estudios muestran la descripción de la muestra o población en estudio en la primera tabla, conocida como Tabla 1. En esta tabla podemos mostrar los resúmenes descriptivos que consideremos pertinentes. La función `tbl_summary()` del paquete `gtsummary` facilita la construcción de esta tabla.
+
+El código siguiente muestra cómo podemos construir la Tabla 1. Para nuestro ejemplo, seleccionaremos algunas variables relevantes de nuestro dataset de BAC aguda.
+
+```{r}
+data_bac_aguda |>
+  select(edad, raza, sexo, leucocitos_sangre, glucosa_sangre, glucosa_lcr, proteina_lcr, meningitis_bacteriana_aguda) |>
+  tbl_summary()
+```
+
+La función `tbl_summary()` acepta argumentos para modificar o añadir información a la tabla descriptiva. Por ejemplo, el argumento `by =` permite describir a los pacientes según la presencia o ausencia de meningitis bacteriana aguda.
+
+```{r}
+data_bac_aguda |>
+  select(edad, raza, sexo, leucocitos_sangre, glucosa_sangre, glucosa_lcr, proteina_lcr, meningitis_bacteriana_aguda) |>
+  tbl_summary(by = meningitis_bacteriana_aguda)
+```
+
+Pero las tablas deben ser autoexplicativas. Al construir la tabla debemos asegurarnos de configurar el idioma de acuerdo con las instrucciones del tutor o las instrucciones para el autor de la revista. A continuación, podemos configurar el idioma y el estilo de la tabla:
+
+```{r}
+theme_gtsummary_language(language = "es")
+theme_gtsummary_journal(journal = "jama")
+```
+
+Además, es importante que cuando construyamos la Tabla 1 para un reporte, las variables estén correctamente codificadas y que se corrijan posibles errores en los nombres. En nuestro dataset podemos preparar las variables categóricas y añadir etiquetas mediante `ff_label()` del paquete `finalfit`.
+
+```{r}
+data_bac_aguda_0 = data_bac_aguda |>
+  mutate(
+    edad = ff_label(edad, "Edad (años)"),
+    sexo = as.factor(sexo) |>
+      fct_relevel("Maculino (2)", "Femenino (femenino)") |>
+      ff_label("Género"),
+    raza = ff_label(raza, "Raza"),
+      leucocitos_sangre = ff_label(leucocitos_sangre,"Leucocitos en sangre" ),
+      glucosa_sangre = ff_label(glucosa_sangre, "Niveles de glucosa"),
+    glucosa_lcr = ff_label(glucosa_lcr, "Niveles de glucosa en LCR"),
+    proteina_lcr = ff_label(proteina_lcr, "Proteina en LCR"),
+    meningitis_bacteriana_aguda = as.factor(meningitis_bacteriana_aguda) |>
+      fct_relevel("Presente", "Ausente") |>
+      ff_label("Meningitis bacteriana aguda")
+  )
+```
+
+Ahora generamos la tabla según la presencia o ausencia de meningitis bacteriana aguda.
+
+```{r}
+data_bac_aguda_0 |>
+  select(edad, raza, sexo, leucocitos_sangre, glucosa_sangre, glucosa_lcr, proteina_lcr, meningitis_bacteriana_aguda) |>
+  tbl_summary(
+    by = meningitis_bacteriana_aguda
+  )
+```
+
+Podemos mejorar aún más la tabla al añadir el nombre de la variable dependiente y una columna de totales.
+
+```{r}
+tabla_1 = data_bac_aguda_0 |>
+  select(edad, raza, sexo, leucocitos_sangre, glucosa_sangre, glucosa_lcr, proteina_lcr, meningitis_bacteriana_aguda) |>
+  tbl_summary(by=meningitis_bacteriana_aguda) |>
+  modify_spanning_header(all_stat_cols()~ "**Meningitis bacteriana aguda**") |>
+  add_overall()
+tabla_1
+```
+
+### 8.1. Exportando la tabla
+
+Para exportar la tabla que hemos generado, usaremos la función `as_flex_table()` y `save_as_docx()` del paquete `flextable`. La primera función transforma el objeto (la tabla) a un formato exportable y la segunda la guarda en nuestro directorio.
+
+```{r}
+tabla_1_flex = as_flex_table(tabla_1)
+save_as_docx(tabla_1_flex, path = "tabla_1_flex.docx")
+```
+
+Deberíamos poder ver la tabla exportada en la carpeta de nuestro proyecto.
