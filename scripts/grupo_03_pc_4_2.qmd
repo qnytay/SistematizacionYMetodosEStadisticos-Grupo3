@@ -1,0 +1,351 @@
+---
+title: "PC4 ACTIVIDAD 2 GRUPO 3"
+author: 
+  - "Berrocal Loayza Valeria Stephanie"
+  - "Morales Robles Giacomo Calixto"
+  - "Rodriguez Guevara Qorianka Leylani"
+  - "Saez Sarmiento Emerson Daniel"
+  - "Tasayco Nicho Angelica Maybe"
+format: html
+editor: visual
+---
+
+# 1. Cargamos los paquetes
+
+```{r}
+install.packages("mice")
+install.packages("ggmice")
+```
+
+```{r}
+library(mice)
+library(tidyverse)
+library(here)
+library(rio)
+library(ggmice)
+library(gtsummary)
+```
+
+# 2. Datos perdidos en investigación en salud
+
+Es común encontrar datos faltantes en los conjuntos de datos utilizados en investigaciones de salud. En nuestra base de datos de meningitis bacteriana aguda (`bac_aguda`), que contiene información de 581 casos, algunas variables clínicas y de laboratorio presentan valores que no fueron registrados o no estuvieron disponibles durante la recolección de información de las historias clínicas.
+
+Por ejemplo, se observan datos faltantes en variables como cultivo de sangre, tinción de Gram, cultivo de LCR, glucosa en sangre y proteínas en LCR. Esto puede deberse a que algunas pruebas no fueron solicitadas o no se registraron en todos los pacientes.
+
+Cuando se aplican métodos de regresión en investigaciones de ciencias de la salud, una práctica habitual consiste en eliminar las observaciones que contienen datos faltantes. Esta técnica se conoce como análisis de casos completos y puede reducir el número de pacientes incluidos en el análisis, afectando la cantidad de información disponible.
+
+# 3. Imputación de datos
+
+En nuestra base de datos de meningitis bacteriana aguda, es importante considerar el uso de técnicas de imputación para evitar perder información de los pacientes que presentan datos incompletos. Esta técnica consiste en reemplazar los valores faltantes por estimaciones, con la finalidad de conservar la mayor cantidad posible de observaciones para el análisis estadístico.
+
+Por ejemplo, en las variables numéricas, como edad, glucosa en sangre, glucosa en LCR y leucocitos en LCR, se pueden aplicar métodos de imputación adecuados. Asimismo, para las variables categóricas, como sexo, raza, tinción de Gram y resultados de cultivos, se deben utilizar métodos específicos según el tipo de información.
+
+Una técnica sencilla consiste en reemplazar los valores faltantes por el promedio de la variable, aunque este método presenta limitaciones porque puede alterar la distribución de los datos. Por ello, actualmente se utiliza una técnica más moderna conocida como imputación múltiple, que permite estimar los valores faltantes mediante varios conjuntos de datos imputados, conservando mejor la variabilidad y la incertidumbre de la información.
+
+# 4. El dataset para este ejercicio
+
+Para ilustrar el proceso de imputación múltiple de datos, utilizaremos el conjunto de datos `bac_aguda`, correspondiente a una investigación sobre meningitis bacteriana aguda, que contiene información de 581 pacientes. Las variables registradas comprenden características demográficas, como edad, sexo y raza, así como datos clínicos y resultados de pruebas de laboratorio, entre ellos glucosa en sangre, glucosa en líquido cefalorraquídeo (LCR), proteínas en LCR, leucocitos en LCR, tinción de Gram y cultivos de sangre y LCR.
+
+Algunas observaciones presentan valores faltantes en una o más variables, debido a que no todos los pacientes cuentan con el registro completo de sus evaluaciones clínicas y de laboratorio. Por ello, este conjunto de datos permite aplicar técnicas de imputación múltiple para estimar los valores faltantes y aprovechar mejor la información disponible en el análisis estadístico.
+
+```{r}
+bac_aguda <- read_csv("data/bac_aguda.csv")
+View(bac_aguda)
+```
+
+```{r}
+head(bac_aguda)
+```
+
+# 5. Realizando la imputación de datos
+
+## 5.1. ¿Donde estan los valores perdidos?
+
+Es importante identificar en qué variables se encuentran los datos faltantes antes de iniciar el proceso de imputación. Una forma rápida de hacerlo es utilizando las funciones `colSums()` e `is.na()` en RStudio, que permiten contar los valores ausentes en cada variable del conjunto de datos.
+
+```{r}
+colSums(is.na(bac_aguda))
+```
+
+También podemos visualizar la distribución de los datos perdidos mediante un mapa de calor utilizando la función `plot_pattern()` del paquete `ggmice.`
+
+```{r}
+bac_aguda |>
+  select(
+    edad,
+    sexo,
+    glucosa_sangre,
+    glucosa_lcr,
+    proteina_lcr,
+    leucocitos_lcr,
+    cultivo_lcr,
+    cultivo_sangre,
+    meningitis_bacteriana_aguda
+  ) |>
+  ggmice::plot_pattern(
+    square = TRUE,
+    rotate = TRUE
+  )
+```
+
+En nuestra base de datos bac_aguda, se identificaron 3441 valores perdidos distribuidos entre las diferentes variables. Las que presentan mayor cantidad de datos faltantes son cultivo_sangre, con 434; cultivo_lcr, con 307; glucosa_sangre, con 258 y proteina_lcr, con 249 valores perdidos.
+
+En total, 559 pacientes presentan al menos un dato faltante, mientras que 509 tienen valores ausentes en dos o más variables. Esto evidencia la importancia de evaluar y tratar adecuadamente los datos perdidos antes de realizar los análisis estadísticos.
+
+## 5.2. Comparación de participantes con y sin valores perdidos
+
+Una buena práctica antes de iniciar la imputación de datos es también evaluar cómo difieren los valores de las otras variables entre el grupo de participantes con valores perdidos y el grupo sin valores perdidos. Esto es importante debido a que puede darnos pistas de si en realidad es necesaria la imputación o, dicho de otra forma, si es seguro usar el análisis de casos completos. ¿Cómo? si la distribución de las otras variables no difiere entre el grupo con valores perdidos y el grupo sin valores perdidos, entonces no es necesario la imputación de datos. Evaluemos esto en nuestro dataset para la variable `glucosa_sangre` y `glucosa_lcr`
+
+```{r}
+tabla_glucosa_lcr = bac_aguda |>
+  dplyr::select(
+    sexo,
+    glucosa_sangre,
+    proteina_lcr,
+    leucocitos_lcr,
+    cultivo_lcr,
+    cultivo_sangre
+  ) |>
+  mutate(missing = factor(
+    is.na(bac_aguda$glucosa_lcr),
+    levels = c(FALSE, TRUE),
+    labels = c("Sin valores perdidos", "Con valores perdidos")
+  )) |>
+  tbl_summary(
+    by = missing,
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} ({p}%)"
+    )
+  ) |>
+  modify_header(
+    label = "**Variable**",
+    all_stat_cols() ~ "**{level}**<br>N = {n} ({style_percent(p, digits=1)}%)"
+  ) |>
+  modify_caption("Características según valores perdidos en glucosa en LCR") |>
+  bold_labels()
+
+tabla_glucosa_sangre = bac_aguda |>
+  dplyr::select(
+    sexo,
+    glucosa_lcr,
+    proteina_lcr,
+    leucocitos_lcr,
+    cultivo_lcr,
+    cultivo_sangre
+  ) |>
+  mutate(missing = factor(
+    is.na(bac_aguda$glucosa_sangre),
+    levels = c(FALSE, TRUE),
+    labels = c("Sin valores perdidos", "Con valores perdidos")
+  )) |>
+  tbl_summary(
+    by = missing,
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} ({p}%)"
+    )
+  ) |>
+  modify_header(
+    label = "**Variable**",
+    all_stat_cols() ~ "**{level}**<br>N = {n} ({style_percent(p, digits=1)}%)"
+  ) |>
+  modify_caption("Características según valores perdidos en glucosa en sangre") |>
+  bold_labels()
+
+tabla <- tbl_merge(
+  tbls = list(tabla_glucosa_sangre, tabla_glucosa_lcr),
+  tab_spanner = c(
+    "**Glucosa en sangre**",
+    "**Glucosa en LCR**"
+  )
+)
+
+tabla
+```
+
+```{r}
+tabla
+```
+
+Nota que el promedio y desviación estandard, para algunas variables, varían en la comparación del grupo con variables perdidas y completas.
+
+## 5.3. ¿Qué variables debo incluir en el proceso de imputación?
+
+Debemos incluir todas las variables que se utilizarán en los análisis estadísticos posteriores, incluso aquellas que no presentan valores perdidos. Esto se debe a que el modelo de imputación necesita considerar la información disponible de las demás variables para realizar estimaciones más precisas.
+
+En nuestra base de datos bac_aguda, seleccionaremos las variables relacionadas con las características de los pacientes y sus resultados clínicos y de laboratorio: sexo, glucosa en sangre, glucosa en LCR, proteínas en LCR, leucocitos en LCR, cultivo de LCR y cultivo de sangre.
+
+Además, las variables categóricas, como sexo y los resultados de los cultivos, deben convertirse al tipo `factor` para que R las reconozca correctamente durante el proceso de imputación.
+
+```{r}
+input_data_bac =
+  bac_aguda |>
+  dplyr::select(
+    sexo,
+    glucosa_sangre,
+    glucosa_lcr,
+    proteina_lcr,
+    leucocitos_lcr,
+    cultivo_lcr,
+    cultivo_sangre,
+    meningitis_bacteriana_aguda
+  ) |> 
+  mutate(
+    sexo = as.factor(sexo),
+    cultivo_lcr = as.factor(cultivo_lcr),
+    cultivo_sangre = as.factor(cultivo_sangre),
+    meningitis_bacteriana_aguda = as.factor(meningitis_bacteriana_aguda)
+  )
+```
+
+## 5.4. La función `mice()` para imputar datos
+
+Para imputar datos utilizaremos la función `mice()` del paquete del mismo nombre. Entre sus argumentos, debemos especificar:
+
+- el número de imputaciones con `m`,
+- una semilla (`seed`) para que los resultados sean reproducibles, y
+- el método de imputación con `method`.
+
+Con respecto a este último argumento, emplearemos el método `"pmm"` para variables continuas y `"logreg"` para variables binarias. Para las variables que **no presentan valores perdidos**, simplemente se colocan comillas vacías (`""`).
+
+Primero, verificamos el orden de las variables:
+
+```{r}
+names(input_data_bac)
+```
+
+En nuestro dataset tenemos 7 variables y todas presentan valores faltantes. Por ello, debemos especificar el método de imputación correspondiente a cada una, respetando el orden en que aparecen.
+
+```{r}
+data_imputada_bac =
+  mice(
+    input_data,
+    m = 20,
+    method = c(
+      "logreg",   # sexo
+      "pmm",      # glucosa_sangre
+      "pmm",      # glucosa_lcr
+      "pmm",      # proteina_lcr
+      "pmm",      # leucocitos_lcr
+      "polyreg",  # cultivo_lcr
+      "polyreg",  # cultivo_sangre
+      "logreg"    # meningitis_bacteriana_aguda
+    ),
+    maxit = 20,
+    seed = 3,
+    print = FALSE
+  )
+```
+
+Para visualizar los resultados de la imputación ejecutamos:
+
+```{r}
+data_imputada_bac
+```
+
+El resultado se guarda en el objeto `data_imputada_bac`, que pertenece a la clase `mids` (*Multiply Imputed Data Set*). Este objeto contiene las 20 bases de datos imputadas, los métodos utilizados para cada variable y la información sobre las variables empleadas como predictoras durante el proceso.
+
+# 6. Analizando los datos imputados
+
+Antes de realizar otros análisis estadísticos con la base de datos imputada, es importante explorar los resultados obtenidos y verificar si los valores estimados son plausibles en comparación con los datos observados.
+
+Para ello, utilizaremos gráficos de cajas y bigotes (*boxplots*), que permiten comparar la distribución de los valores originales con los valores generados en las 20 imputaciones. En nuestra base de datos `bac_aguda`, realizaremos esta evaluación para las variables numéricas de laboratorio: glucosa en sangre, glucosa en LCR, proteínas en LCR y leucocitos en LCR.
+
+*Para la variable glucosa en sangre*
+
+```{r}
+ggmice(data_imputada_bac, aes(x = .imp, y = glucosa_sangre)) +
+  geom_jitter(height = 0, width = 0.25) +
+  geom_boxplot(width = 0.5, size = 1, alpha = 0.55,
+               outlier.shape = NA) +
+  labs(
+    x = "Número de imputación",
+    y = "Glucosa en sangre",
+    title = "Distribución de glucosa en sangre imputada"
+  )
+```
+
+*Para la variable glucosa en LCR*
+
+```{r}
+ggmice(data_imputada_bac, aes(x = .imp, y = glucosa_lcr)) +
+  geom_jitter(height = 0, width = 0.25) +
+  geom_boxplot(width = 0.5, size = 1, alpha = 0.55,
+               outlier.shape = NA) +
+  labs(
+    x = "Número de imputación",
+    y = "Glucosa en LCR",
+    title = "Distribución de glucosa en LCR imputada"
+  )
+```
+
+Con esta función, los datos observados se encuentran al inicio (azul), y los demás boxplots corresponden a los datos imputados (20). Para ambos casos, los datos imputados estan dentro del rango de los valores observados, son plausibles.
+
+Para datos categóricos, podemos crear una tabla de dos entradas comparando la distribución de la variable con datos completos e incompletos. Esto requiere primero crear la versión "long" de la data imputada.
+
+```{r}
+data_imputada_bac_l <- complete(data_imputada_bac, "long", include = TRUE)
+```
+
+Ahora la tabla.
+
+```{r}
+data_imputada_bac_l <- data_imputada_bac_l %>% 
+  mutate(imputed = .imp > 0,
+         imputed = factor(imputed,
+                          levels = c(FALSE, TRUE),
+                          labels = c("Observado", "Imputado")))
+
+prop.table(table(data_imputada_bac_l$meningitis_bacteriana_aguda,
+                 data_imputada_bac_l$imputed),
+           margin = 2)
+```
+
+Idealmente los dos primeros número luego del decimal, debe ser similares entre datos observados e imputados.
+
+## 5.1. Procedimientos adicionales luego de la imputación
+
+Después de realizar la imputación múltiple, podemos continuar con los análisis estadísticos utilizando los datos imputados. Para ello, emplearemos las funciones `with()` y `pool()` del paquete **mice**.
+
+La función `with()` permite aplicar un modelo estadístico a cada una de las 20 bases de datos imputadas, mientras que `pool()` combina los resultados obtenidos para generar estimaciones finales que consideran la variabilidad entre imputaciones.
+
+En nuestra investigación sobre meningitis bacteriana aguda, podemos aplicar una regresión logística multivariada para evaluar la relación entre la presencia de meningitis bacteriana aguda y las variables clínicas y de laboratorio, como sexo, glucosa en sangre, glucosa en LCR, proteínas en LCR, leucocitos en LCR y resultados de cultivos.
+
+Para este análisis, nuestra variable dependiente será `meningitis_bacteriana_aguda`, que presenta las categorías «Presente» y «Ausente».
+
+```{r}
+tabla_multi <-
+  data_imputada_bac |>
+  with(
+    glm(
+      meningitis_bacteriana_aguda ~ sexo +
+        glucosa_sangre +
+        glucosa_lcr +
+        proteina_lcr +
+        leucocitos_lcr +
+        cultivo_lcr +
+        cultivo_sangre,
+      family = binomial(link = "logit")
+    )
+  ) |>
+  tbl_regression(
+    exponentiate = TRUE,
+    label = list(
+      sexo ~ "Sexo",
+      glucosa_sangre ~ "Glucosa en sangre",
+      glucosa_lcr ~ "Glucosa en LCR",
+      proteina_lcr ~ "Proteínas en LCR",
+      leucocitos_lcr ~ "Leucocitos en LCR",
+      cultivo_lcr ~ "Cultivo de LCR",
+      cultivo_sangre ~ "Cultivo de sangre"
+    )
+  ) |>
+  bold_p(t = 0.05) |>
+  modify_header(
+    estimate = "**OR ajustado**",
+    p.value = "**p valor**"
+  )
+
+tabla_multi
+```

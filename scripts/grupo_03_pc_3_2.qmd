@@ -1,0 +1,332 @@
+---
+title: "PC3 ACTIVIDAD 2 GRUPO 3"
+author: 
+  - "Berrocal Loayza Valeria Stephanie"
+  - "Morales Robles Giacomo Calixto"
+  - "Rodriguez Guevara Qorianka Leylani"
+  - "Saez Sarmiento Emerson Daniel"
+  - "Tasayco Nicho Angelica Maybe"
+format: html
+editor: visual
+---
+
+# 1. Cargamos los paquetes
+
+```{r}
+install.packages("performance")
+```
+
+```{r}
+library(tidyverse)
+library(here)
+library(rio)
+library(gtsummary)
+library(car)
+library(survival)
+library(performance)
+```
+
+# 2. Modelos univariados (no ajustados) vs. multivariados (ajustados)
+
+Hasta ahora, hemos explorado modelos de regresión que evalúan un predictor a la vez. A estos se les denomina modelos univariados o no ajustados, ya que consideran una sola variable predictora.
+
+En nuestra investigación sobre meningitis bacteriana aguda, podemos evaluar individualmente la asociación entre diferentes características demográficas, clínicas y de laboratorio con la presencia de esta enfermedad.
+
+Sin embargo, los datos utilizados en nuestra investigación provienen de un estudio observacional, por lo que no existe un control estricto sobre las características de los pacientes incluidos en el análisis. Esto implica que múltiples factores pueden influir simultáneamente en la presencia de meningitis bacteriana aguda.
+
+Por esta razón, no es adecuado extraer conclusiones definitivas únicamente a partir de modelos no ajustados, ya que estos ignoran el efecto de posibles variables de confusión. En su lugar, es necesario realizar un análisis multivariado o ajustado, que permita considerar simultáneamente varios predictores potenciales.
+
+Por ejemplo, es poco probable que una sola característica clínica, como la concentración de proteínas en el líquido cefalorraquídeo (LCR), determine por sí misma la presencia de meningitis bacteriana aguda. Otros factores, como la edad, el sexo, los leucocitos en sangre, la glucosa en LCR y las características celulares del líquido cefalorraquídeo, también podrían estar relacionados con el desenlace.
+
+## 2.1. Interpretación general del modelo ajustado
+
+Cuando se incluyen varias covariables en un modelo de regresión, se obtienen medidas de efecto ajustadas, como el Odds Ratio ajustado (OR ajustado) en la regresión logística. Estas medidas permiten estimar la asociación entre una variable específica y la presencia de meningitis bacteriana aguda, mientras se controla el efecto de las demás variables incluidas en el modelo.
+
+Por ejemplo, el OR ajustado para la edad permitirá evaluar la asociación entre la edad del paciente y la presencia de meningitis bacteriana aguda, independientemente de otros factores como el sexo, los leucocitos en sangre, la glucosa en el líquido cefalorraquídeo (LCR) o las proteínas en el LCR.
+
+En esta sesión aplicaremos tanto modelos univariados (no ajustados) como multivariados (ajustados), utilizando nuestra base de datos de pacientes con sospecha o diagnóstico de meningitis bacteriana aguda.
+
+## 2.2. Selección de variables para el modelo multivariado (ajustado)
+
+La selección de variables consiste en decidir cuáles predictores deben incluirse en un modelo de regresión logística multivariada, a partir de las variables disponibles en nuestra base de datos. Para ello, se deben identificar aquellas variables que aporten información relevante para explicar la presencia de meningitis bacteriana aguda, evitando incluir variables redundantes o que puedan generar problemas de colinealidad.
+
+El objetivo es construir un modelo que permita explicar adecuadamente la asociación entre las características clínicas y de laboratorio de los pacientes y la presencia de meningitis bacteriana aguda, procurando evitar el sobreajuste de los datos.
+
+Existen al menos dos enfoques principales para la selección de variables:
+
+### 2.2.1. Selección automática
+
+Este método emplea algoritmos automáticos disponibles en R para determinar qué variables incluir en el modelo de regresión logística multivariada. Las técnicas automáticas de selección se basan en criterios estadísticos, como los valores p, los coeficientes de regresión y el Criterio de Información de Akaike (AIC).
+
+Dependiendo de la dirección del algoritmo (*forward*, *backward* o *stepwise*), se obtiene un subconjunto de variables que pueden explicar la presencia de meningitis bacteriana aguda.
+
+El AIC permite comparar distintos modelos estadísticos, considerando tanto su ajuste como su complejidad. En términos generales, un menor valor de AIC indica un mejor equilibrio entre ambos aspectos.
+
+Hay tres algoritmos principales de selección automática:
+
+1.  **Eliminación hacia atrás (*Backward elimination*):** comienza con un modelo que incluye todas las variables seleccionadas y elimina progresivamente aquellas que menos contribuyen al modelo.
+
+2.  **Selección hacia adelante (*Forward selection*):** comienza con un modelo sencillo y agrega progresivamente las variables que mejoran su ajuste.
+
+3.  **Selección paso a paso (*Stepwise selection*):** combina los dos procedimientos anteriores, permitiendo agregar o eliminar variables durante el proceso.
+
+La selección automática debe complementarse con una evaluación de la multicolinealidad. Esta ocurre cuando dos o más variables independientes presentan una correlación elevada, lo que puede dificultar la interpretación de los coeficientes y alterar las estimaciones del modelo.
+
+Por ejemplo, en nuestra base de datos, los leucocitos totales en sangre y los neutrófilos en sangre podrían estar relacionados. También podrían existir relaciones entre los porcentajes de neutrófilos, linfocitos y monocitos en LCR.
+
+Para evaluar la multicolinealidad se puede utilizar el Factor de Inflación de la Varianza (VIF):
+
+- VIF = 1: no indica multicolinealidad.
+
+- VIF entre 1 y 5: puede sugerir multicolinealidad moderada.
+
+- VIF superior a 5 o 10: puede indicar multicolinealidad elevada que requiere revisión.
+
+### 2.2.2. Selección intencionada de variables
+
+La selección intencionada de variables consiste en elegir los predictores que formarán parte del modelo multivariado mediante una combinación de criterios estadísticos y consideraciones clínicas.
+
+Este procedimiento se desarrollará en tres pasos:
+
+**1. Evaluación univariada de variables:** Se realizará un análisis de regresión logística univariada para evaluar la asociación entre cada variable independiente y la presencia de meningitis bacteriana aguda.
+
+Las variables que presenten un valor de p menor a 0.20 o que sean consideradas clínicamente relevantes podrán seleccionarse para su inclusión inicial en el modelo multivariado, independientemente de su significancia estadística.
+
+**2. Comparación de modelos multivariados:** Las variables seleccionadas se incluirán en un modelo multivariado preliminar. Posteriormente, se evaluará cuáles mantienen una asociación relevante con el desenlace.
+
+Las variables que no alcancen un nivel de significancia estadística estricto (por ejemplo, p mayor a 0.05) podrán considerarse para su eliminación. Sin embargo, antes de retirarlas, se comparará el modelo original con el modelo reducido para determinar si la eliminación afecta la capacidad explicativa del modelo.
+
+Esta comparación puede realizarse mediante pruebas de razón de verosimilitud (*Likelihood Ratio Test*) o criterios de información como AIC y BIC.
+
+**3. Evaluación de interacciones:** Finalmente, se explorarán posibles interacciones entre variables que, al combinarse, podrían modificar su asociación con la presencia de meningitis bacteriana aguda.
+
+Por ejemplo, se podría evaluar si la asociación entre la edad y el desenlace cambia según el sexo del paciente. Esto permitiría identificar si el efecto de una variable depende de otra.
+
+# 3. Ejemplos de análisis univariado y multivariado en una regresión logística
+
+## 3.1 El dataset para este ejercicio
+
+Para ilustrar el proceso de análisis univariado y multivariado en un modelo de regresión logística, se empleará el dataset `bac_aguda`, correspondiente a pacientes evaluados por meningitis bacteriana aguda.
+
+Este conjunto de datos contiene información de 581 registros y 22 variables. Las variables registradas comprenden el desenlace de meningitis bacteriana aguda (presente o ausente), características demográficas como edad, sexo y raza, así como parámetros hematológicos, bioquímicos, resultados del líquido cefalorraquídeo (LCR) y pruebas microbiológicas.
+
+El objetivo será evaluar la asociación entre estas variables y la presencia de meningitis bacteriana aguda mediante modelos de regresión logística univariados y multivariados.
+
+```{r}
+library(readr)
+bac_aguda <- read_csv("data/bac_aguda.csv")
+View(bac_aguda)
+```
+
+Un vistazo a los datos
+
+```{r}
+head(bac_aguda)
+```
+
+```{r}
+str(bac_aguda)
+```
+
+## 3.2. El análisis univariado
+
+En esta sección se estimarán los Odds Ratios (OR) de cada variable de manera independiente, es decir, sin ajuste por otras covariables.
+
+Antes de realizar este análisis, es necesario definir las categorías de referencia para las variables categóricas mediante la función `mutate()` en combinación con `relevel()`. Este paso asegura que la interpretación de los OR se haga en relación con la categoría de referencia seleccionada. El resultado se guarda en un nuevo objeto llamado `bac_aguda_1`.
+
+```{r}
+bac_aguda_1 <- bac_aguda |>
+  mutate(meningitis_bacteriana_aguda = relevel(as.factor(meningitis_bacteriana_aguda), ref = "Ausente"),
+         sexo = relevel(as.factor(sexo), ref = "Femenino")) |>
+  na.omit()
+```
+
+Para obtener la tabla con los resultados del análisis univariado, se utiliza la función `tbl_uvregression()`, que permite generar tablas con las estimaciones de regresión logística para cada variable incluida. Entre sus argumentos se especifican el método de regresión, las variables a analizar, la familia de distribución (binomial para modelos logísticos), y opciones de presentación de los resultados como los intervalos de confianza, valores p y formato de los estimadores.
+
+```{r}
+tabla_reg_log_univ <- bac_aguda_1 |>
+  tbl_uvregression(
+    include = c(sexo, glucosa_sangre, leucocitos_sangre, proteina_lcr),
+    y = meningitis_bacteriana_aguda,
+    method = glm,
+    method.args = list(family = binomial),
+    exponentiate = TRUE,
+    conf.int = TRUE,
+    hide_n = TRUE,
+    add_estimate_to_reference_rows = FALSE,
+    pvalue_fun = ~ style_pvalue(.x, digits = 3),
+    estimate_fun = ~ style_number(.x, digits = 2),
+    label = list(
+     sexo ~ "Género",
+      glucosa_sangre ~ "Glucosa en sangre",
+      leucocitos_sangre ~ "Leucocitos en sangre",
+      proteina_lcr ~ "Proteina en LCR"
+    )
+  ) |>
+  bold_labels() |>
+  bold_p(t = 0.05) |>
+  modify_header(estimate = "**OR no ajustado**", p.value = "**Valor P**")
+```
+
+```{r}
+tabla_reg_log_univ
+```
+
+**¿Cómo interpretar?**
+
+En cuanto a las variables numéricas, se evaluó la asociación individual de la glucosa en sangre, leucocitos en sangre y proteínas en LCR con la presencia de meningitis bacteriana aguda. Las variables que presentaron un OR mayor a 1 mostraron una posible asociación positiva con el desenlace, mientras que aquellas con un OR menor a 1 mostraron una posible asociación negativa. Sin embargo, la significancia estadística se determinó considerando los valores p y los intervalos de confianza del 95 %.
+
+Para las variables categóricas, los OR se interpretaron comparando cada categoría con su respectiva categoría de referencia.
+
+## 3.3 El análisis multivariado
+
+Para el análisis de regresión logística multivariada, se aplicó una estrategia de selección automática de variables utilizando tres enfoques: eliminación hacia atrás (*backward elimination*), selección hacia adelante (*forward selection*) y selección paso a paso (*stepwise selection)*.
+
+**Paso 1. Ajuste del modelo inicial**
+
+Ajustamos un modelo de regresión logística binaria que incluya todas las variables candidatas
+
+```{r}
+var_modelo = glm(
+  meningitis_bacteriana_aguda ~ sexo + glucosa_sangre + leucocitos_sangre + proteina_lcr,
+  data = bac_aguda_1,
+  family = binomial(link = "logit")
+)
+```
+
+**Paso 2a. Realizamos la selección de variables** usando la técnica Eliminación hacia atrás (Backward elimination).
+
+```{r}
+multi_backward <- var_modelo |>
+  step(direction = "backward", trace = FALSE)
+```
+
+**Paso 2b. Realizamos la selección de variables** usando la técnica Selección hacia adelante (Forward selection).
+
+```{r}
+multi_forward <- var_modelo |>
+  step(direction = "forward", trace = FALSE)
+```
+
+**Paso 3c. Realizamos la selección de variables** usando la técnica Selección paso a paso (Stepwise selection).
+
+```{r}
+multi_stepwise <- var_modelo |>
+  step(direction = "both", trace = FALSE)
+```
+
+Los resultados de la selección de las variables para el modelo se han guardado en los objetos: multi_backward, multi_forward, y multi_stepwise. El siguiente paso es comparar los valores de AIC y la multicolinealidad entre las variables seleccionadas por cada uno de los modelos.
+
+**Paso 3. Estimados el AIC para los modelos.**
+
+Podemos visualizar el AIC y cuáles variables han sido seleccionadas en cada modelo, usando la función summary.
+
+```{r}
+summary(multi_backward)
+```
+
+```{r}
+summary(multi_forward)
+```
+
+```{r}
+summary(multi_stepwise)
+```
+
+## 3.4. Conclusión
+
+Los modelos obtenidos mediante eliminación hacia atrás (backward elimination) y selección paso a paso (stepwise selection) presentaron el menor valor de AIC (2), indicando un mejor ajuste en comparación con el modelo generado mediante selección hacia adelante (forward selection). Además, ambos modelos seleccionaron el mismo conjunto de variables. Por el contrario, la técnica de selección hacia adelante mantuvo todas las variables originales, lo que resultó en un modelo más complejo sin mejorar el AIC.
+
+## 3.5. Evaluación de colinealidad
+
+Finalmente, evaluamos la colinealidad usando la función `check_collinearity()` del paquete `performance`.
+
+```{r}
+performance::check_collinearity(multi_backward, ci = NULL)
+```
+
+```{r}
+performance::check_collinearity(multi_forward, ci = NULL)
+```
+
+```{r}
+performance::check_collinearity(multi_stepwise, ci = NULL)
+```
+
+## 3.6. Conclusión
+
+El modelo generado mediante selección hacia adelante (*forward selection*) presentó valores de VIF bajos y cercanos a 1 para todas las variables incluidas: sexo (1.36), glucosa en sangre (1.05), leucocitos en sangre (1.37) y proteína en LCR (1.83). Estos resultados indican una baja correlación entre las variables predictoras y, por tanto, no evidencian problemas importantes de multicolinealidad.
+
+Por otro lado, en los modelos obtenidos mediante eliminación hacia atrás (*backward elimination*) y selección paso a paso (*stepwise selection*), no fue posible evaluar la multicolinealidad debido a que no contaban con suficientes variables predictoras para realizar el cálculo del VIF.
+
+En general, el modelo Forward no presenta indicios importantes de multicolinealidad entre las variables seleccionadas, mientras que para los modelos Backward y Stepwise será necesario considerar la cantidad de variables que conservaron antes de realizar una comparación más completa.
+
+# 4. Reporte del análisis univariado y multivariado
+
+Como en las sesiones anteriores, reportaremos los resultados del modelo final de regresión logística.
+
+Tabla para los resultados de la regresión univariado (no ajustado)
+
+```{r}
+tabla_univ <- bac_aguda_1 |>
+  tbl_uvregression(
+    include = c(sexo, glucosa_sangre, leucocitos_sangre, proteina_lcr),
+    y = meningitis_bacteriana_aguda,
+    method = glm,
+    method.args = list(family = binomial),
+    exponentiate = TRUE,
+    conf.int = TRUE,
+    hide_n = TRUE,
+    add_estimate_to_reference_rows = FALSE,
+    pvalue_fun = ~ style_pvalue(.x, digits = 3),
+    estimate_fun = ~ style_number(.x, digits = 2),
+    label = list(
+      sexo ~ "Sexo",
+      glucosa_sangre ~ "Glucosa en sangre",
+      leucocitos_sangre ~ "Leucocitos en sangre",
+      proteina_lcr ~ "Proteina en LCR"
+    )
+  ) |>
+  bold_labels() |>
+  bold_p(t = 0.05) |>
+  modify_header(estimate = "**OR**", p.value = "**Valor P**")
+```
+
+Tabla para los resultados de la regresión multivariable (ajustado)
+
+```{r}
+tabla_multi <- glm(
+  meningitis_bacteriana_aguda ~ cultivo_lcr + glucosa_sangre + leucocitos_sangre + proteina_lcr,
+  family = binomial(link = "logit"),
+  data = hipert_covid_1
+) |>
+  tbl_regression(
+    exponentiate = TRUE,
+    conf.int = TRUE,
+    pvalue_fun = ~ style_pvalue(.x, digits = 3),
+    estimate_fun = ~ style_number(.x, digits = 2),
+    label = list(
+      cultivo_lcr ~ "Cultivo en LCR",
+      glucosa_sangre ~ "Glucosa en sangre",
+      leucocitos_sangre ~ "Leucocitos en sangre",
+      proteina_lcr ~ "Proteina en LCR"
+    )
+  ) |>
+  bold_labels() |>
+  bold_p(t = 0.05) |>
+  modify_header(estimate = "**OR**", p.value = "**Valor P**")
+```
+
+La tabla final la construimos usando la función `tbl_merge()`. De modo que la tabla del análisis univariado o no ajustado y multivariado o ajustado, se muestren lado a lado.
+
+```{r}
+tabla_final <- 
+  tbl_merge(
+    list(tabla_univ, tabla_multi),
+    tab_spanner = c("**Univariado**", "**Multivariado**")
+  )
+```
+
+```{r}
+tabla_final
+```

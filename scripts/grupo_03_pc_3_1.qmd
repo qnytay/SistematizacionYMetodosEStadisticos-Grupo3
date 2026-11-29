@@ -1,0 +1,440 @@
+---
+title: "PC3 ACTIVIDAD 1 GRUPO 3"
+author: 
+  - "Berrocal Loayza Valeria Stephanie"
+  - "Morales Robles Giacomo Calixto"
+  - "Rodriguez Guevara Qorianka Leylani"
+  - "Saez Sarmiento Emerson Daniel"
+  - "Tasayco Nicho Angelica Maybe"
+format: html
+editor: visual
+---
+
+### Instalar (si es necesario)
+
+```{r} install.packages("broom") install.packages("survival") install.packages("survminer") install.packages("ggsurvfit")}
+```
+
+### Cargar paquetes
+
+```{r} library(tidyverse) library(lubridate) library(survival) library(survminer) library(gtsummary) library(broom) library(here) library(rio) library(ggsurvfit)}
+```
+
+# 1 Analizando datos de tiempo a evento
+
+El análisis de supervivencia, tambien conocido como análisis de tiempo a evento, es empleado para estudios donde el o los investigadores realizan un seguimiento (a los pacientes) hasta que ocurra un evento. Ejemplo de tales estudios caen en la categoría de estudios de cohorte prospectivo o retrospectivo.
+
+El evento, en estudios de epidemiología, puede corresponder a muerte despues de diagnóstico, recurrencia de enfermedad, éxito de tratamiento, entre otros.
+
+El análisis de supervivencia incluye datos de tiempo (dado que se hace seguimiento). Los datos de tiempo puede venir en cualquier forma: horas, días, meses, o años. Por ejemplo, meses hasta la recaída, años desde el diagnóstico hasta el fallecimiento, semanas antes de la recurrencia de la enfermedad, días desde el inicio del tratamiento al exito del tratamiento, años hasta el inicio de abuso de sustancias.
+
+En esta sesión abordaremos 2 de las principales técnicas para realizar análisis de supervivencia:
+
+- Análisis de supervivencia usando el método de Kaplan-Meier
+- Regresión de riesgos proporcionales (PH) de Cox
+
+## 1.1. Censura
+
+La censura es una característica importante en los estudios de supervivencia. Se presenta cuando no se conoce el momento exacto en que ocurre un evento, por ejemplo, debido a la pérdida de seguimiento o porque el evento no ocurre durante el periodo de observación.
+
+En el dataset `BAC_AGUDA` no se dispone de una variable que indique el tiempo de seguimiento ni una variable de censura. Por ello, no es posible identificar participantes censurados mediante esta base de datos.
+
+```{r}
+names(bac_aguda)
+```
+
+```{r}
+str(bac_aguda)
+```
+
+# 2. Análisis del desenlace de meningitis bacteriana aguda
+
+## 2.1.El dataset para este ejercicio
+
+El dataset `bac_aguda` contiene 581 registros y 22 variables relacionadas con características demográficas, clínicas y resultados de laboratorio.
+
+Para este ejercicio utilizaremos las siguientes variables:
+
+- `edad`: edad registrada.
+
+- `sexo`: sexo registrado.
+
+- `glucosa_sangre`: glucosa en sangre.
+
+- `meningitis_bacteriana_aguda`: presencia o ausencia de meningitis bacteriana aguda.
+
+```{r}
+bac_aguda <- import(here("data","bac_aguda.csv"))
+```
+
+Vistazo al dataset
+
+```{r}
+bac_aguda |>
+  select(edad, sexo, glucosa_sangre, meningitis_bacteriana_aguda) |>
+  summary()
+```
+
+## 2.2. El desenlace en el analisis
+
+En este análisis, estudiaremos el desenlace de la meningitis bacteriana aguda. La variable `meningitis_bacteriana_aguda` permite identificar si el registro presenta la enfermedad (`Presente`) o si está ausente (`Ausente`).
+
+A diferencia del análisis de supervivencia, nuestro dataset no contiene una variable que indique el tiempo transcurrido hasta que ocurre un evento ni una variable que identifique la censura. Por esta razón, utilizaremos la variable `meningitis_bacteriana_aguda` como desenlace para realizar un análisis de tipo descriptivo y posteriormente una regresión logística.
+
+Vamos a ver la cantidad de registros que presenta nuestra variable seleccionada.
+
+```{r}
+table(bac_aguda$meningitis_bacteriana_aguda)
+```
+
+Nuestra dataset, nos muestra variables faltantes.
+
+```{r}
+table(bac_aguda$meningitis_bacteriana_aguda, useNA = "ifany")
+
+```
+
+Una vez , visualizamos nuestros datos, lo tendremos que convertir en porcentaje.
+
+```{r}
+prop.table(
+  table(bac_aguda$meningitis_bacteriana_aguda)
+) * 100
+```
+
+Este código calcula el porcentaje de registros con meningitis presente y ausente, considerando únicamente los registros que tienen información en la variable de desenlace.
+
+```{r}
+str(bac_aguda$meningitis_bacteriana_aguda)
+```
+
+## 2.3. Gráficos de Kaplan-Meier
+
+La información contenida en las estimaciones de supervivencia puede visualizarse mediante los gráficos de Kaplan-Meier. Sin embargo, en nuestro dataset `bac_aguda` no se dispone de una variable que indique el tiempo transcurrido hasta el fallecimiento ni de una variable que permita identificar los registros censurados.
+
+Por esta razón, no es posible realizar una curva de supervivencia de Kaplan-Meier. En su lugar, utilizaremos un gráfico de barras para visualizar la distribución de los registros según la presencia o ausencia de meningitis bacteriana aguda.
+
+```{r}
+bac_aguda |>
+  filter(!is.na(meningitis_bacteriana_aguda)) |>
+  count(meningitis_bacteriana_aguda)
+```
+
+```{r}
+bac_aguda |>
+  filter(!is.na(meningitis_bacteriana_aguda)) |>
+  ggplot(aes(x = meningitis_bacteriana_aguda,
+             fill = meningitis_bacteriana_aguda)) +
+  geom_bar() +
+  labs(
+    title = "Distribución de meningitis bacteriana aguda",
+    x = "Presencia de meningitis bacteriana aguda",
+    y = "Número de registros",
+    fill = "Diagnóstico"
+  ) +
+  theme_minimal()
+```
+
+Ahors, mostaremos una tabla con porcentajes
+
+```{r}
+bac_aguda |>
+  filter(!is.na(meningitis_bacteriana_aguda)) |>
+  count(meningitis_bacteriana_aguda) |>
+  mutate(
+    porcentaje = n / sum(n) * 100
+  ) |>
+  ggplot(aes(x = meningitis_bacteriana_aguda,
+             y = porcentaje,
+             fill = meningitis_bacteriana_aguda)) +
+  geom_col() +
+  geom_text(
+    aes(label = paste0(round(porcentaje, 1), "%")),
+    vjust = -0.5
+  ) +
+  labs(
+    title = "Porcentaje de meningitis bacteriana aguda",
+    x = "Diagnóstico",
+    y = "Porcentaje (%)",
+    fill = "Diagnóstico"
+  ) +
+  theme_minimal()
+```
+
+## 2.4. Estimación de la frecuencia de meningitis bacteriana aguda
+
+En los estudios epidemiológicos es importante conocer la proporción de pacientes que presentan una determinada enfermedad. En nuestro análisis, estimaremos la frecuencia de meningitis bacteriana aguda utilizando la variable `meningitis_bacteriana_aguda`.
+
+A diferencia del análisis de supervivencia, nuestro dataset no contiene información sobre el tiempo de seguimiento, por lo que no es posible estimar la probabilidad de supervivencia después de uno o más años. En su lugar, calcularemos la proporción de registros que presentan meningitis bacteriana aguda.
+
+```{r}
+bac_aguda |>
+  filter(!is.na(meningitis_bacteriana_aguda)) |>
+  summarise(
+    total = n(),
+    casos_presentes = sum(meningitis_bacteriana_aguda == "Presente"),
+    proporcion = casos_presentes / total,
+    porcentaje = proporcion * 100
+  )
+```
+
+```{r}
+bac_aguda |>
+  filter(!is.na(meningitis_bacteriana_aguda)) |>
+  count(meningitis_bacteriana_aguda) |>
+  mutate(
+    porcentaje = n / sum(n) * 100
+  ) |>
+  ggplot(aes(x = meningitis_bacteriana_aguda,
+             y = porcentaje,
+             fill = meningitis_bacteriana_aguda)) +
+  geom_col() +
+  geom_text(
+    aes(label = paste0(round(porcentaje, 1), "%")),
+    vjust = -0.5
+  ) +
+  labs(
+    title = "Frecuencia de meningitis bacteriana aguda",
+    x = "Diagnóstico",
+    y = "Porcentaje (%)"
+  ) +
+  theme_minimal()
+```
+
+De los 581 registros de la base de datos, 501 presentan información disponible sobre el diagnóstico. De estos, 217 corresponden a casos con meningitis bacteriana aguda presente y 284 a casos ausentes.
+
+La proporción de registros con meningitis bacteriana aguda presente es aproximadamente del 43,31 %.
+
+## 2.5. Estimación de la proporcion de casos de meningitis bacteriana aguda
+
+Otro indicador importante en el análisis epidemiológico es la estimación de la proporción de casos presentes respecto al total de registros evaluados.
+
+En nuestro dataset, podemos calcular esta proporción y su intervalo de confianza al 95 % mediante la función `prop.test()`.
+
+```{r}
+prop.test(
+  x = 217,
+  n = 501,
+  conf.level = 0.95
+)
+
+```
+
+```{r}
+bac_aguda |>
+  filter(!is.na(meningitis_bacteriana_aguda)) |>
+  summarise(
+    casos = sum(meningitis_bacteriana_aguda == "Presente"),
+    total = n()
+  ) |>
+  with(
+    prop.test(casos, total, conf.level = 0.95)
+  )
+
+```
+
+### ¿Cómo reportar?
+
+Podemos presentar los resultados mediante una tabla utilizando el paquete `gtsummary`.
+
+```{r}
+bac_aguda |>
+  filter(!is.na(meningitis_bacteriana_aguda)) |>
+  tbl_summary(
+    include = meningitis_bacteriana_aguda,
+    statistic = all_categorical() ~ "{n} ({p}%)",
+    label = list(
+      meningitis_bacteriana_aguda ~
+        "Meningitis bacteriana aguda"
+    ),
+    missing = "no"
+  )
+
+```
+
+## 2.6. Comparando la presencia de meningitis bacteriana aguda entre dos grupos
+
+En los estudios epidemiológicos es importante evaluar si la presencia de una enfermedad presenta diferencias entre determinados grupos de pacientes. En nuestro dataset `bac_aguda`, realizaremos una comparación según el sexo registrado, con el objetivo de identificar si existe una asociación entre el sexo y la presencia de meningitis bacteriana aguda.
+
+Para ello, utilizaremos la prueba de Chi-cuadrado, que permite evaluar si existe una asociación estadísticamente significativa entre dos variables categóricas.
+
+```{r}
+table(
+  bac_aguda$sexo,
+  bac_aguda$meningitis_bacteriana_aguda
+)
+
+```
+
+```{r}
+tabla_sexo <- table(
+  bac_aguda$sexo,
+  bac_aguda$meningitis_bacteriana_aguda
+)
+
+chisq.test(tabla_sexo)
+```
+
+En nuestra base de datos se observa que existen diferencias en las frecuencias de meningitis bacteriana aguda entre las categorías de sexo.
+
+La prueba de Chi-cuadrado permite determinar si estas diferencias son estadísticamente significativas.
+
+Con los registros completos de tu dataset, el resultado es:
+
+- Chi-cuadrado: 1.318.
+
+- Valor de p: 0.251.
+
+El valor de p es mayor a 0.05, por lo que no se evidencia una asociación estadísticamente significativa entre el sexo registrado y la presencia de meningitis bacteriana aguda.
+
+Representación grafica
+
+```{r}
+bac_aguda |>
+  filter(
+    !is.na(sexo),
+    !is.na(meningitis_bacteriana_aguda)
+  ) |>
+  ggplot(
+    aes(
+      x = sexo,
+      fill = meningitis_bacteriana_aguda
+    )
+  ) +
+  geom_bar(position = "fill") +
+  labs(
+    title = "Meningitis bacteriana aguda según sexo",
+    x = "Sexo",
+    y = "Proporción de pacientes",
+    fill = "Diagnóstico"
+  ) +
+  scale_y_continuous(
+    labels = scales::percent
+  ) +
+  theme_minimal()
+```
+
+El gráfico muestra la proporción de pacientes con meningitis bacteriana aguda presente y ausente en cada categoría de sexo. Esto permite comparar visualmente la distribución del diagnóstico entre ambos grupos.
+
+# 3. Modelo de regresión
+
+La regresión logística es una herramienta estadística que permite analizar la asociación entre una variable dependiente categórica y una o varias variables independientes.
+
+En nuestro estudio utilizaremos este modelo para evaluar qué características demográficas y clínicas se relacionan con la presencia de meningitis bacteriana aguda.
+
+A diferencia del modelo de regresión de Cox, la regresión logística no requiere información sobre el tiempo de seguimiento ni sobre la censura.
+
+## 3.1. La dataset de este ejercicio
+
+El dataset `bac_aguda` contiene 581 registros y 22 variables relacionadas con características demográficas, clínicas y resultados de laboratorio.
+
+Para este análisis utilizaremos las siguientes variables:
+
+- `meningitis_bacteriana_aguda`: variable dependiente que indica la presencia o ausencia de meningitis bacteriana aguda.
+
+- `edad`: edad del paciente.
+
+- `glucosa_lcr`: concentración de glucosa en líquido cefalorraquídeo.
+
+```{r}
+bac_aguda_modelo <- bac_aguda |>
+  select(
+    meningitis_bacteriana_aguda,
+    edad,
+    glucosa_lcr
+  ) |>
+  filter(!is.na(meningitis_bacteriana_aguda)) |>
+  mutate(
+    meningitis_bacteriana_aguda = factor(
+      meningitis_bacteriana_aguda,
+      levels = c("Ausente", "Presente")
+    )
+  ) |>
+  na.omit()
+
+```
+
+```{r}
+modelo_logistico <- glm(
+  meningitis_bacteriana_aguda ~ edad +
+    glucosa_lcr,
+  data = bac_aguda_modelo,
+  family = binomial
+)
+
+summary(modelo_logistico)
+
+```
+
+## 3.2. Interpretación y reporte
+
+Los resultados del modelo de regresión logística permiten identificar qué variables presentan asociación con la presencia de meningitis bacteriana aguda.
+
+Los coeficientes del modelo se expresan inicialmente en logaritmos de odds. Para facilitar su interpretación, podemos exponenciar los coeficientes y obtener los Odds Ratio (OR).
+
+```{r}
+modelo_logistico |>
+  tbl_regression(
+    exponentiate = TRUE,
+    conf.level = 0.95,
+    label = list(
+      edad ~ "Edad del paciente",
+      glucosa_lcr ~ "Glucosa en LCR"
+    )
+  )
+```
+
+## 3.3. Reporte para multiples variables
+
+Es frecuente que en los estudios epidemiológicos sea necesario evaluar varias variables independientes para identificar cuáles presentan asociación con el desenlace.
+
+En R, utilizando la función `tbl_uvregression()` podemos generar modelos de regresión logística univariables para cada una de las variables seleccionadas.
+
+```{r}
+bac_aguda <- bac_aguda |>
+  mutate(
+    meningitis_binaria = ifelse(
+      meningitis_bacteriana_aguda == "Presente",
+      1,
+      ifelse(
+        meningitis_bacteriana_aguda == "Ausente",
+        0,
+        NA
+      )
+    )
+  )
+
+```
+
+```{r}
+tabla_logistica <- bac_aguda |>
+  tbl_uvregression(
+    include = c(
+      edad,
+      glucosa_lcr
+    ),
+    y = meningitis_binaria,
+    method = glm,
+    method.args = list(family = binomial),
+    exponentiate = TRUE,
+    conf.int = TRUE,
+    hide_n = TRUE,
+    pvalue_fun = ~ style_pvalue(.x, digits = 3),
+    estimate_fun = ~ style_number(.x, digits = 2),
+    label = list(
+      edad ~ "Edad del paciente",
+      glucosa_lcr ~ "Glucosa en LCR"
+    )
+  ) |>
+  bold_p(t = 0.05) |>
+  modify_header(
+    estimate = "**OR crudo**",
+    p.value = "**Valor P**"
+  )
+```
+
+Imprimimos la tabla
+
+```{r}
+tabla_logistica
+```

@@ -1,0 +1,580 @@
+------------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+# 1. SEMANA 9
+
+## 1.1.Cargar e instalar paquetes
+
+```{r}
+install.packages("car") # Para la prueba de Levene
+```
+
+```{r}
+library(tidyverse)
+library(here) 
+library(rio) 
+library(gtsummary) 
+library(car)
+```
+
+## 1.2.Cargando los datos
+
+```{r}
+data_bac_aguda <- import(here("data", "bac_aguda.csv"))
+```
+
+## 1.3.Regresión lineal simple
+
+La regresión lineal simple permite evaluar la relación entre una variable dependiente cuantitativa (Y) y una variable independiente cuantitativa (X).
+
+En esta práctica, se busca estudiar la asociación entre la concentración de glucosa en líquido cefalorraquídeo (glucosa_lcr) y el recuento de leucocitos en líquido cefalorraquídeo (leucocitos_lcr) en pacientes registrados en la base de datos de meningitis bacteriana aguda.
+
+El propósito es determinar si existe una relación lineal entre ambas variables y evaluar si los cambios en el recuento de leucocitos en el líquido cefalorraquídeo se relacionan con cambios en la concentración de glucosa en el mismo líquido.
+
+### 1.3.1. El problema en este ejercicio
+
+En pacientes incluidos en la base de datos de meningitis bacteriana aguda, queremos investigar si existe una asociación lineal entre la concentración de glucosa en líquido cefalorraquídeo (glucosa_lcr) y el recuento de leucocitos en líquido cefalorraquídeo (leucocitos_lcr).
+
+Para ello, se considerará la concentración de glucosa en LCR como variable dependiente (Y) y el recuento de leucocitos en LCR como variable independiente (X).
+
+```{r}
+ bac_aguda |>   
+  ggplot(aes(x = glucosa_lcr)) +    
+  geom_histogram(colour = "white",              
+                 fill = "gray") + 
+  labs(title = "Distribución de la glucosa en LCR",     
+       x = "Glucosa en líquido cefalorraquídeo",      
+       y = "Frecuencia"   ) + 
+  geom_vline(     
+    xintercept = mean(    
+      bac_aguda$glucosa_lcr,      
+      na.rm = TRUE     ),   
+    colour = "darkred",    
+    linewidth = 1.5   ) +  
+  theme_minimal()
+```
+
+A continuación, calculamos el promedio:
+
+```{r}
+mean(  
+  bac_aguda$glucosa_lcr,  
+  na.rm = TRUE )
+```
+
+Una observación importante a partir del histograma y del promedio es que podemos identificar cómo se distribuyen los valores de glucosa en el líquido cefalorraquídeo de los pacientes registrados.
+
+La variabilidad observada permitirá explorar si el recuento de leucocitos en LCR podría estar relacionado con las diferencias en la concentración de glucosa. Esta posible relación será evaluada mediante el modelo de regresión lineal simple.
+
+### 1.3.2. Notación en el método de regresión lineal simple
+
+El modelo de regresión lineal simple se expresa como Y = β₀ + β₁X + ε, donde Y es la variable dependiente, X es la variable independiente, β₀ es el intercepto, β₁ representa el cambio promedio de Y por cada unidad de X y ε corresponde al error aleatorio.
+
+```{r}
+plot(glucosa_lcr ~ leucocitos_lcr , data = bac_aguda,    
+     col = "gray",   
+     ylab = "glucosa_lcr",     
+     xlab = "leucositos_lcr",     
+     las = 1,    
+     pch = 20,   
+     font.lab = 2, font.axis = 2)   
+
+# La función lm() ajusta el modelo de regresión lineal 
+abline(lm(glucosa_lcr ~ leucocitos_lcr , data = bac_aguda), lwd = 2, col = "darkred")
+```
+
+La ecuación siguiente ecuación describe un modelo de regresión lineal simple para 𝑌 usando un predictor continuo 𝑋.
+
+### $$Y = \beta_0 + \beta_1 X + \epsilon$$ 1.3.3. Ajustando el modelo de regresión lineal simple para nuestro problema
+
+Para evaluar la relación entre la concentración de glucosa y el recuento de leucocitos en LCR, ajustaremos un modelo de regresión lineal simple utilizando la función `lm()`.
+
+```{r}
+modelo_ejemplo = 
+  lm(glucosa_lcr ~ leucocitos_lcr, 
+     data = bac_aguda)
+```
+
+```{r}
+summary(modelo_ejemplo)
+```
+
+### 1.3.4 Interpretando los resultados
+
+La sección Coefficients del resultado:
+
+```{r}
+summary(modelo_ejemplo)$coef
+```
+
+### 1.3.5.¿Cómo reportar los resultados del ajuste del modelo de regresión lineal simple?
+
+Para presentar los resultados de manera organizada utilizaremos `tbl_regression()`.
+
+```{r}
+theme_gtsummary_language("es") 
+tabla_reporte <- modelo_ejemplo |>  
+  tbl_regression(intercept = T,       
+                 estimate_fun = function(x) style_sigfig(x, digits = 4),  
+                 pvalue_fun   = function(x) style_pvalue(x, digits = 3),  
+                 label        = list(leucocitos_lcr ~ "leucocitos_lcr")) |>  
+  modify_caption("Regresión de la glucosa en lcr en función en leucocitos en lcr") 
+tabla_reporte
+```
+
+Exportamos la tabla
+
+```{r}
+tabla_reporte |>  
+  as_flex_table()  |>   
+  flextable::save_as_docx(path = "tabla_reporte.docx")
+```
+
+## 1.4. Prueba t de Student para muestras independientes
+
+### 1.4.1 ¿Cuándo usar la prueba t de Student para muestras independientes?
+
+La prueba t de Student para muestras independientes se utiliza para comparar el promedio de una variable cuantitativa entre dos grupos independientes.
+
+En esta práctica, se utilizará para comparar el recuento promedio de leucocitos en líquido cefalorraquídeo entre pacientes con presencia y ausencia de meningitis bacteriana aguda.
+
+Antes de realizar la prueba, se evaluará la distribución de los datos mediante la prueba de Shapiro-Wilk y la homogeneidad de varianzas mediante la prueba de Levene.
+
+Cuando no se cumpla el supuesto de igualdad de varianzas, se utilizará la prueba t de Welch, que no requiere asumir varianzas iguales.
+
+Hipótesis:
+
+- Hipótesis nula (H₀): No existe diferencia significativa entre el recuento promedio de leucocitos en LCR de los pacientes con meningitis bacteriana aguda presente y ausente.
+
+- Hipótesis alternativa (H₁): Existe una diferencia significativa entre el recuento promedio de leucocitos en LCR de ambos grupos.
+
+Se considera un nivel de significancia de α = 0.05.
+
+### 1.4.2 Sobre los datos para esta práctica
+
+El dataset `bac_aguda` contiene información de pacientes, incluyendo características demográficas, resultados de laboratorio y la clasificación de presencia o ausencia de meningitis bacteriana aguda.
+
+Para esta práctica, se comparará el recuento de leucocitos en líquido cefalorraquídeo (`leucocitos_lcr`) entre los pacientes clasificados con meningitis bacteriana aguda presente (`Presente`) y ausente (`Ausente`).
+
+Se utilizará la variable `meningitis_bacteriana_aguda` como variable de agrupación y `leucocitos_lcr` como variable cuantitativa de comparación.
+
+### 1.4.3. Resumen y visualización
+
+Antes de realizar la prueba t de Student es importante conocer la distribución de los datos e identificar si hay valores perdidos o atípicos. Empecemos por el resumen:
+
+```{r}
+group_by(bac_aguda, meningitis_bacteriana_aguda) |> 
+  summarise(   
+    count = n(), 
+    mean = mean(leucocitos_lcr, na.rm = TRUE),  
+    sd = sd(leucocitos_lcr, na.rm = TRUE)   )
+```
+
+Visualización
+
+```{r}
+bac_aguda |>  
+  filter(!is.na(sexo)& !is.na(leucocitos_lcr))  |>  
+  ggplot(aes(y = leucocitos_lcr, x = meningitis_bacteriana_aguda)) +   
+  geom_boxplot() +  
+  labs(y = "Leucocitos en lcr", x = "Meningitis bacteriana aguda")
+```
+
+### 1.4.4 Pruebas preliminares para evaluar los supuestos de la prueba t de Student
+
+Supuesto 1: los datos deben haber sido muestreados de una distribución normal.
+
+Para esto, usamos la prueba de Shapiro-wilk.
+
+```{r}
+bac_aguda |>  
+  filter(meningitis_bacteriana_aguda == "Ausente") |>  
+  summarise(shapiro = list(shapiro.test(leucocitos_lcr))) |>  
+  pull(shapiro)
+```
+
+```{r}
+bac_aguda |>  
+  filter(meningitis_bacteriana_aguda == "Presente") |> 
+  summarise(shapiro = list(shapiro.test(leucocitos_lcr))) |>  
+  pull(shapiro)
+```
+
+Supuesto 2: Las varianzas de los dos grupos son iguales Para esto podemos usar la prueba F para evaluar la homogeneidad de varianzas. Esto esta implementado en la función var.test()
+
+```{r}
+var.test(leucocitos_lcr ~ meningitis_bacteriana_aguda, data = bac_aguda)
+```
+
+### 1.4.5. Realizamos la prueba t para nuestros datos.
+
+Realizamos la prueba t de Student para comparar el recuento promedio de leucocitos en LCR entre los pacientes con meningitis bacteriana aguda presente y ausente.
+
+Utilizaremos la prueba de Welch para no depender del supuesto de igualdad de varianzas.
+
+```{r}
+t.test(leucocitos_lcr ~ meningitis_bacteriana_aguda,
+       data = bac_aguda,
+       var.equal = TRUE)
+```
+
+**Interpretando los resultados**
+
+El valor p obtenido permitirá determinar si existe una diferencia estadísticamente significativa en el recuento promedio de leucocitos en LCR entre los pacientes con meningitis bacteriana aguda presente y ausente.
+
+- Si p es menor que 0.05, se rechaza la hipótesis nula y se concluye que existe una diferencia estadísticamente significativa entre los promedios.
+
+- Si p es mayor que 0.05, no se rechaza la hipótesis nula y no se encuentra evidencia estadística suficiente de una diferencia entre los promedios.
+
+La conclusión deberá considerar también la diferencia de medias y el intervalo de confianza del 95 %.
+
+## 1.5.Análisis de Varianza (ANOVA)
+
+El análisis de varianza (ANOVA) de una vía permite comparar las medias de tres o más grupos independientes. En este ejercicio, se evaluará si existe una diferencia significativa en la edad promedio de los pacientes según el resultado del dengue, considerando los grupos definidos en la base de datos.
+
+### 1.5.1 ¿Cuándo usar el ANOVA de una vía?
+
+- Las observaciones se obtienen de forma independiente y aleatoria de la población definida por los niveles del factor.
+
+- Los datos de cada nivel del factor se distribuyen normalmente.
+
+- Hipótesis nula (H₀): No hay diferencia entre las medias de los dos grupos.
+
+- Estas poblaciones normales tienen una varianza común. (Se puede usar la prueba de Levene para verificar esto.)
+
+### 1.5.2. Sobre los datos para esta práctica
+
+Resumen y visualización
+
+Antes de realizar la prueba de ANOVA es importante conocer la distribución de los datos e identificar si hay atípicos. Empecemos por el resumen:
+
+```{r}
+group_by(bac_aguda, cultivo_sangre) |>  
+  summarise(     count = n(),  
+                 mean = mean(cultivo_lcr, na.rm = TRUE),    
+                 sd = sd(cultivo_lcr, na.rm = TRUE),   
+                 min = min(cultivo_lcr, na.rm = TRUE),    
+                 max = max(cultivo_lcr, na.rm = TRUE)   )
+```
+
+Visualizacion
+
+```{r}
+bac_aguda |> 
+  filter(!is.na(cultivo_sangre)& !is.na(cultivo_lcr))  |>
+  ggplot(aes(y = cultivo_lcr, x = cultivo_sangre)) +  
+  geom_boxplot() + 
+  labs(y = "Cultivo en Lcr", x = "Cultivo en Sangre")
+```
+
+### 1.5.3. Pruebas preliminares para evaluar los supuestos del ANOVA
+
+```{r}
+bac_aguda <- bac_aguda |> 
+  mutate(cultivo_sangre = as.factor(cultivo_sangre))
+```
+
+Supuesto 1: los datos deben haber sido muestreados de una distribución normal.
+
+Para esto, usamos la prueba de Shapiro-wilk.
+
+```{r}
+bac_aguda |>   
+  filter(meningitis_bacteriana_aguda == "Presente") |>   
+  summarise(shapiro = list(shapiro.test(cultivo_lcr))) |>  
+  pull(shapiro)
+```
+
+```{r}
+bac_aguda |> 
+  filter(meningitis_bacteriana_aguda == "Ausente") |>  
+    summarise(shapiro = list(shapiro.test(cultivo_lcr))) |> 
+    pull(shapiro)
+```
+
+Supuesto 2: Las varianzas de los dos grupos son iguales Para esto podemos usar la prueba de Levene para evaluar la homogeneidad de varianzas. Esto esta implementado en la función var.test()
+
+```{r}
+leveneTest(cultivo_lcr ~ cultivo_sangre, data = bac_aguda)
+```
+
+Interpretación:
+
+- Si el valor p es mayor que 0.05, no se encuentra evidencia suficiente para afirmar que las varianzas son diferentes.
+
+- Si el valor p es menor que 0.05, existe evidencia de diferencias entre las varianzas de los grupos.
+
+Cuando no se cumple la homogeneidad de varianzas, se puede utilizar el ANOVA de Welch.
+
+### 1.5.4. Realizamos la prueba de ANOVA de una vía para nuestros datos.
+
+```{r}
+res_anova = anova(cultivo_lcr ~ cultivo_sangre, data = bac_aguda)
+```
+
+```{r}
+summary(res_anova)
+```
+
+**Interpretando los resultados**
+
+Dado que el valor p es mayor que el nivel de significancia 0.05, podemos concluir que no existen diferencias significativas entre los grupos.
+
+Aunque para este ejecicio no hemos encontrado una diferencia estadísticamente significativa, cuando sí lo hay, es importante realizar una prueba de comparación por pares para saber dónde se encuentra la diferencia. Para esto, se puede utilizar la prueba Tukey HSD (Tukey Honest Significant Differences)
+
+```{r}
+TukeyHSD(res_anova)
+```
+
+# 2. SEMANA 10
+
+## 2.1. Cargar e instalar paquetes
+
+```{r}
+install.packages("car") # Para la prueba de Levene
+install.packages("broom.helpers")
+```
+
+```{r}
+library(tidyverse)
+library(here) 
+library(rio) 
+library(gtsummary) 
+library(car)
+```
+
+## 2.1. Cargando datos
+
+```{r}
+data_bac_aguda <- import(here("data", "bac_aguda.csv"))
+```
+
+```{r}
+dim(data_bac_aguda)
+```
+
+```{r}
+names(data_bac_aguda)
+```
+
+```{r}
+str(data_bac_aguda)
+```
+
+```{r}
+head(data_bac_aguda)
+```
+
+La base contiene 581 registros y 22 variables. Incluye información demográfica, mediciones de sangre y líquido cefalorraquídeo (LCR), resultados microbiológicos y una variable que indica la presencia o ausencia de meningitis bacteriana aguda.
+
+## 2.2. Regresión logística binaria
+
+Se utilizará la regresión logística binaria para evaluar la asociación entre la presencia de meningitis bacteriana aguda y diferentes variables clínicas, demográficas y de laboratorio.
+
+En esta primera aproximación se analizará cada variable independiente por separado. Los resultados permitirán estimar los Odds Ratio (OR), sus intervalos de confianza al 95% y los valores p correspondientes.
+
+### 2.2.1. Aspectos básicos para la interpretación la regresión logística
+
+Los odds son la razón entre la probabilidad de que ocurra un evento y la de que no ocurra. Se calculan como \\(p/(1-p)\\). En la Meningitis Aguda, permiten expresar las posibilidades de obtener un resultado positivo frente a uno negativo.
+
+¿Qué son los Odds Ratio (OR)?
+
+El Odds Ratio (OR) compara las posibilidades de obtener un resultado positivo de la meningitis aguda entre dos grupos. Si OR \> 1, la asociación es positiva; si OR \< 1, es negativa; y si OR = 1, no existe asociación. Se utiliza para medir la fuerza de la asociación entre una variable predictora y el resultado de la meninguitis aguda.
+
+### 2.2.2. Estimando OR usando regresión logística para un predictor categórico
+
+Antes de estimar el OR usando regresión logística, debemos convertir la variable meningitis bacteriana aguda a factor (variable categórica en R). Además, establecemos el nivel "ausente" como referencia, para así estimar el OR comparando pacientes con meningitis aguda que tienen ausente frente a aquellos sin presente. Hacemos lo mismo con la variable sexo, de modo que "Femenino" sea la categoría de referencia y "Masculino" sea considerado el evento.
+
+```{r}
+data_bac_aguda <- bac_aguda |>
+  mutate(
+    meningitis_bacteriana_aguda = relevel(as.factor(meningitis_bacteriana_aguda), ref = "Ausente"),
+         sexo = as.factor(sexo))
+```
+
+A continuación, usamos la función glm(), general linear model, con el argumento family = binomial para ajustar una regresión logística y summary() para ver los resultados.
+
+```{r}
+regre_log <- glm(sexo ~ meningitis_bacteriana_aguda,
+                 family = binomial,
+                 data = data_bac_aguda)
+```
+
+```{r}
+summary(regre_log)
+```
+
+El coeficiente de regresión para meningitis_bacteriana_agudaPresente (-0.2450) representa el logaritmo del OR de sexo femenino, comparando pacientes de sexo masculino.
+
+Para obtener el OR en sí (como usualmente se reporta en los estudios), exponenciamos el coeficiente usando la función exp()
+
+```{r}
+exp(coef(regre_log)[-1])
+```
+
+Usamos la función confint() para calcular los intervalos de confianza (IC) al 95% para el coeficientes de regresión, y exponenciamos estos valores para obtener los IC del 95% para los OR.
+
+```{r}
+exp(confint(regre_log))[-1,, drop=F]
+```
+
+En este ejemplo, el predictor categórico tenía solo dos niveles (Ausente y Presente), por lo que se obtiene el valor p que prueba su asociación con el sexo (Femenino) a partir de la tabla de coeficientes de la regresión (0.2129)
+
+### 2.2.3. Interpretando los resultados
+
+Los pacientes conbac aguda con hipertensión tienen significativamente mayores odds de fallecer en comparación a paciente con bac aguda ausente (OR = 0.78; IC 95% = 0.5316, 1.15027; p = 0.00298).
+
+### 2.2.4. Estimando OR usando regresión logística para un predictor numérico
+
+Usando el mismo dataset, la siguiente pregunta que intentaremos responder usando regresión logística es ¿cuál es la asociación entre el sexo y la raza en pacientes diagnosticados con meningitis aguda?
+
+### 2.2.5. Ajustamos el modelo
+
+```{r}
+regre_log_1 <- glm(sexo ~ raza, family = binomial, data = data_bac_aguda )
+summary(regre_log_1)$coef
+```
+
+El coeficiente de regresión para la edad (0.2190) indica cuánto cambia el logaritmo de las odds del desenlace por cada aumento de un año en la edad. Si convertimos esto a un OR exponenciandolos, obtenemos:
+
+```{r}
+exp(coef(regre_log_1)[-1])
+```
+
+Finalmente, calcula un intervalo de confianza del 95% para el OR usando confint() y exponenciando los resultados.
+
+```{r}
+exp(confint(regre_log_1)[-1,])
+```
+
+### 2.2.6. Interpretando el resultado
+
+Entre los pacientes con meningitis bacteriana, la edad está significativamente asociada de forma positiva con el desenlace muerte (OR = 0.797; IC 95% = 1.04, 1.08; p\<0.05).
+
+### 2.2.7. Cómo reportar los resultados de una regresión logística para un reporte científico.
+
+Aquí usamos funciones que ya hemos empleado en sesiones anteriores. tbl_uvregression() es la función que permite producir tablas con resultados de la regresión logística. Como argumento incluye el tipo de regresión, variables y otras especificaciones.
+
+```{r}
+theme_gtsummary_language(language = "es")
+```
+
+```{r}
+tabla_reg_logi <- data_bac_aguda |>
+  tbl_uvregression(
+    include = c(sexo, raza),
+    y = meningitis_bacteriana_aguda,
+    method = glm,
+    method.args = list(family = binomial),
+    exponentiate = TRUE,
+    conf.int = TRUE,
+    hide_n = TRUE,
+    add_estimate_to_reference_rows = FALSE,
+    pvalue_fun = ~ style_pvalue(.x, digits = 3),
+    estimate_fun = ~ style_number(.x, digits = 2),
+    label = list(
+      sexo ~ "Sexo",
+      raza ~ "Raza"
+    )
+  ) |>
+  bold_labels() |>
+  bold_p(t = 0.05) |>
+  modify_header(
+    estimate = "**OR no ajustado**",
+    p.value = "**Valor p**"
+  )
+
+tabla_reg_logi
+```
+
+```{r}
+tabla_reg_logi
+```
+
+## 2.3. Regresión de Poisson
+
+La regresión de Poisson convencional requiere que el desenlace represente una variable de conteo y que se cumplan sus supuestos estadísticos.
+
+En la base de datos de meningitis bacteriana aguda, la variable `leucocitos_lcr` presenta valores enteros no negativos, por lo que puede evaluarse como un posible desenlace de conteo. No obstante, la exploración inicial evidencia una diferencia considerable entre su media y varianza, lo que sugiere la presencia de sobredispersión.
+
+Por este motivo, es necesario evaluar la adecuación del modelo de Poisson y considerar alternativas como la regresión binomial negativa.
+
+La variable `meningitis_bacteriana_aguda`, al ser dicotómica, se analizará mediante regresión logística binaria y sus resultados se expresarán mediante Odds Ratio (OR), intervalos de confianza del 95 % y valores p.
+
+### 2.3.1. Sobre los datos para esta práctica
+
+El dataset bac aguda contiene información de 581 personas e incluye edad, género, zona geográfica y leucocitos_lcr.
+
+### 2.3.2. El problema en este ejercicio
+
+Usaremos la regresión de Poisson para evaluar la relación entre la frecuencia de eventos relacionados con los leucocitos_lcr y factores como edad, el glucosa_lcr y la proteina_lcr.
+
+### 2.3.3. Ajustamos modelos de regresión de Poisson
+
+```{r}
+data_bac_aguda$meningitis_bacteriana_aguda <- ifelse(bac_aguda$meningitis_bacteriana_aguda == "Ausente", 1, 0)
+```
+
+```{r}
+reg_poisson1 <- glm(
+  leucocitos_lcr ~ edad,
+      data = bac_aguda,
+  family = "poisson"
+)
+
+summary(reg_poisson1)
+```
+
+```{r}
+reg_poisson2 <- glm(
+  leucocitos_lcr ~ glucosa_lcr,
+  data = bac_aguda,
+  family = "poisson"
+)
+
+summary(reg_poisson2)
+```
+
+```{r}
+reg_poisson3 <- glm(
+  leucocitos_lcr ~ proteina_lcr,
+  data = bac_aguda,
+  family = "poisson"
+)
+
+summary(reg_poisson3)
+```
+
+A partir de los resultados que se muestran en la sección de Coefficients, todas las variables son importantes (estan relacionados con el número de ataques de asma) con un P \< 0.05.
+
+### 2.3.4. Cómo interpretar y reportar los resultados de una regresión de Poisson
+
+Como en la sección anterior, usamos tbl_regression() para generar una tabla con los resultados. Aquí, para la interpretación, exponenciamos los coeficientes para obtener la razón de tasas de incidencia (IRR).
+
+```{r}
+tabla_reg_poisson <- bac_aguda |>
+  tbl_uvregression(
+    include = c(edad, glucosa_lcr, proteina_lcr),
+    y = leucocitos_lcr,
+    method = glm,
+    method.args = list(family = poisson),
+    exponentiate = TRUE,
+    conf.int = TRUE,
+    hide_n = TRUE,
+    add_estimate_to_reference_rows = FALSE,
+    pvalue_fun = ~ style_pvalue(.x, digits = 3),
+    estimate_fun = ~ style_number(.x, digits = 2),
+    label = list(
+      glucosa_lcr ~ "Glucosa en lcr",
+      edad ~ "Edad (años)",
+      proteina_lcr ~ "Proteina en lcr"
+    )
+  ) |>
+  bold_labels() |>
+  bold_p(t = 0.05) |>
+  modify_header(
+    estimate = "**IRR no ajustado**",
+    p.value = "**Valor P**"
+  )
+```
